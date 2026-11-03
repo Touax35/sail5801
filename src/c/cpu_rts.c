@@ -11,22 +11,9 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #include <SDL3/SDL.h>
 #include "cpu_main.h"
 
-unit mem_write_c(uint64_t me, uint64_t addr, uint64_t byte)
-{
-  uint64_t address = ((me & 1) << 16) | addr;
-  write_mem(address, byte);
-  return UNIT;
-}
-
-uint64_t mem_read_c(uint64_t me, uint64_t addr)
-{
-  uint64_t address = ((me & 1) << 16) | addr;
-  return read_mem(address);
-}
-
 extern AppState state;
 
-unit display_write_c(uint64_t addr, uint64_t byte)
+static void pc1500_display_write(uint64_t addr, uint64_t byte)
 {
   if ((addr >= 0x7600) && (addr < 0x7650))
   {
@@ -44,76 +31,17 @@ unit display_write_c(uint64_t addr, uint64_t byte)
   {
     state.display_buffer[addr - 0x7100 + 0x50] = byte;
   }
-  return UNIT;
 }
 
-/*
-PA/IN   0        1       2      3    4        5    6    7
-0       "2",     "5",    "8",   "H", "SHIFT", "Y", "N", "UP",
-1       ".",     "-",    "OFF", "S", "F1",    "W", "X", "UPDOWN",
-2       "1",     "4",    "7",   "J", "F5",    "U", "M", "0",
-3       ")",     "L",    "0",   "K", "F6",    "I", "(", "ENTER",
-4       "+",     "*",    "/",   "D", "F2",    "E", "C", "RCL",
-5       "=",     "LEFT", "P",   "F", "F3",    "R", "V", "^",
-6       "RIGHT", "MODE", "CL",  "A", "DEF",   "Q", "Z", "SML",
-7       "3",     "6",    "9",   "G", "F4",    "T", "B", "DOWN",
-*/
-uint64_t key_matrix(uint64_t key, uint64_t PA)
+static uint64_t pc1500_in_read(uint64_t pa)
 {
-  uint64_t row = ~(1<<(key & 0x07));
-  uint64_t column = ~(1<<((key & 0x70)>>4));
-  uint64_t pa;
-
-  if (key == 0x100)
-  {
-    // no key pressed
-    return 0xFF;
-  }
-  else if (PA == 0xFF)
-  {
-    // not in column scan mode
-    return 0xFF & ~(1<<(key & 0x07));
-  }
-  else
-  {
-    // scan
-    switch (PA)
-    {
-      case 0x01: pa = 0x00; break;
-      case 0x02: pa = 0x10; break;
-      case 0x04: pa = 0x20; break;
-      case 0x08: pa = 0x30; break;
-      case 0x10: pa = 0x40; break;
-      case 0x20: pa = 0x50; break;
-      case 0x40: pa = 0x60; break;
-      case 0x80: pa = 0x70; break;
-      case 0xFF: pa = 0x70; break;
-      default: 
-         return 0xFF; break;
-    }
-    if ((key & 0xF0) == pa)
-    {
-      return 0xFF & ~(1<<(key & 0x07));
-    }
-    else
-      return 0xFF;
-  }
+  return lh5801_key_matrix(state.key_matrix, pa);
 }
 
-uint64_t IN_port_read_c(uint64_t PA)
+void lh5801_bind_pc1500(void)
 {
-  return key_matrix(state.key_matrix, PA);
-}
-
-unit printf_hex_c(const_sail_string str, uint64_t d)
-{
-  printf(str, (int)d);
-  return UNIT;
-}
-unit sprintf_hex_c(sail_string *out, const_sail_string str, uint64_t d)
-{
-  sprintf(*out, str, (int)d);
-  return UNIT;
+  lh5801_set_display_hook(pc1500_display_write);
+  lh5801_set_in_hook(pc1500_in_read);
 }
 
 unit open_json_file(const_sail_string file)

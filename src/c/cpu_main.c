@@ -237,6 +237,7 @@ int emulator_thread(void *arg)
 AppState state;
 int main(int argc, char *argv[])
 {
+    lh5801_bind_pc1500();
     state.json_file = NULL;
     state.key_matrix = 0x100;
     for(int i = 0; i < 160; i++) {state.display_buffer[i] = 0;}

@@ -13,6 +13,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 
 #include "sail.h"
 #include "sail_failure.h"
+#include "lh5801_hooks.h"
 
 #ifdef __cplusplus
 extern "C" {

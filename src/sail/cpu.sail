@@ -84,34 +84,42 @@ function interrupt(ir) = {
 
 val SDL_Delay = pure { _: "SDL_Delay_c" } : unit -> unit
 
-$ifdef LOG_LEVEL_ALL
-    function fetch_decode_execute() = {
-        var cycle : int = 0;
-        var x : option(ast) = None();
-        interrupt(cpu.IR);
-        var instr : bits(8) = inst_read(0);
-        if instr == 0xFD then {
-            asm_FD(); // notify the FD prefix to the assembler
-            cpu.PC = cpu.PC + 1;
-            instr = inst_read(0);
-            x = decode_FD(instr);
-        } else {
-            x = decode(instr);
-        };
-        match x {
-            Some(instr) => {
-                // asm should be before the execute since execute modify the PC
+// One instruction. Returns the cycle count, 0 for an illegal opcode,
+// and a negative value when decode fails. Hosts such as uCsim call this
+// directly; cpu_run is the standalone loop.
+function fetch_decode_execute() = {
+    var cycle : int = 0;
+    var x : option(ast) = None();
+    interrupt(cpu.IR);
+    var instr : bits(8) = inst_read(0);
+    if instr == 0xFD then {
+        asm_FD(); // notify the FD prefix to the assembler
+        cpu.PC = cpu.PC + 1;
+        instr = inst_read(0);
+        x = decode_FD(instr);
+    } else {
+        x = decode(instr);
+    };
+    match x {
+        Some(instr) => {
+            // asm should be before the execute since execute modifies the PC.
+            // log_machine_state is constant-folded from the build mode.
+            if log_machine_state then {
                 asm(instr);
-                cycle = execute(instr);
+            };
+            cycle = execute(instr);
+            if log_machine_state then {
                 json_assembler = asm_to_json();
-            },
-            None() => {
-                cycle = 0;
-            },
-        };
-        return cycle;
-    }
+            };
+        },
+        None() => {
+            cycle = 0 - 1;
+        },
+    };
+    return cycle;
+}
 
+$ifdef LOG_LEVEL_ALL
     function cpu_run(limit) = {
         cycle : int = 0;
         cont : bool = true;
@@ -146,7 +154,7 @@ $ifdef LOG_LEVEL_ALL
                 };
 
                 cycle = cycle + c;
-                if c == 0 then {
+                if c <= 0 then {
                     cont = false
                 } else if cycle < limit then {
                     cont = true
@@ -164,39 +172,26 @@ $ifdef LOG_LEVEL_ALL
     }
 $else // not LOG_LEVEL_ALL
     function cpu_run(limit) = {
-        var time : int = 0; 
+        var time : int = 0;
         var cycle : int = 0;
-        var x : option(ast) = None();
-        cont : bool = true;
+        var cont : bool = true;
 
         while cont do {
             SDL_Delay();
-        
-            interrupt(cpu.IR);
-            var instr : bits(8) = inst_read(0);
-            if instr == 0xFD then {
-                asm_FD(); // notify the FD prefix to the assembler
-                cpu.PC = cpu.PC + 1;
-                instr = inst_read(0);
-                x = decode_FD(instr);
+            let c : int = fetch_decode_execute();
+            // Illegal opcodes return 0 and are skipped, matching the
+            // previous emulator loop. Only a failed decode stops the run.
+            if c < 0 then {
+                cont = false;
             } else {
-                x = decode(instr);
-            };
-            cont : bool = false;
-            match x {
-                Some(instr) => {
-                    cycle = cycle + execute(instr);
-                    cont = true;
-                },
-                None() => {
-                    cont = false
-                },
+                cycle = cycle + c;
+                cont = true;
             };
             if cycle > 1300000 then {
                 time = time + 1;
                 print_int("time ", time);
                 cycle = cycle - 1300000;
-            }
+            };
         }
     }
 $endif
