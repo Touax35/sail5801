@@ -33,6 +33,7 @@ $endif
 // "asm_use_litteral" immediate 16bits values are replaced by "a" "b", immediate 8bits by "i"
 let asm_use_litteral : bool = true
 let log_use_new_mnemonic : bool = false
+$define V_REGISTER
 
 // Headers
 $include "cpu_string_h.sail"
