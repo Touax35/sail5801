@@ -13,9 +13,15 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 //            └── Display (mapped via S6/V2/V3)
 
 function bus_read(me, addr) = {
+    var data : bits(8) = 0xFF;
+
+    if lh5801_flat_mem() == 0b1 then {
+        data = mem_read_c(ME_m(me), addr);
+        log_bus_access(me, READ, data);
+        data
+    } else {
     let cs = chip_select(me, addr);
     let region = decode_region(cs, me, addr);
-    var data : bits(8) = 0xFF;
 
     match region {
         RAM(me_region, addr_region) => data = mem_read_c(ME_m(me_region), addr_region),
@@ -27,11 +33,15 @@ function bus_read(me, addr) = {
 
     log_bus_access(me, READ, data);
     data
+    }
 }
 
 function bus_write(me, addr, data) = {
     log_bus_access(me, WRITE, data);
 
+    if lh5801_flat_mem() == 0b1 then {
+        mem_write_c(ME_m(me), addr, data);
+    } else {
     let cs = chip_select(me, addr);
     let region = decode_region(cs, me, addr);
 
@@ -48,6 +58,7 @@ function bus_write(me, addr, data) = {
         },
         _ => { print(""); /* ignore writes */ }
     };
+    }
 }
 
 function IN_port_read() = {

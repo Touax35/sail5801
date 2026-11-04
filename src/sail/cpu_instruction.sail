@@ -67,7 +67,7 @@ function clause decode_FD 0x35 = Some(INVALID(ME0, 0x35))
 function clause decode_FD 0x37 = Some(INVALID(ME0, 0x37))
 function clause decode_FD 0x38 = Some(INVALID(ME0, 0x38))
 function clause decode_FD 0x39 = Some(INVALID(ME0, 0x39))
-function clause decode_FD 0x3A = Some(INVALID(ME0, 0x3A))
+/* 0x3A is POP V (decode_FD pattern 0b00 @ reg @ 0b1010). */
 function clause decode_FD 0x3B = Some(INVALID(ME0, 0x3B))
 function clause decode_FD 0x3C = Some(INVALID(ME0, 0x3C))
 function clause decode_FD 0x3D = Some(INVALID(ME0, 0x3D))
@@ -80,7 +80,7 @@ function clause decode_FD 0x7A = Some(INVALID(ME0, 0x7A))
 function clause decode_FD 0x7B = Some(INVALID(ME0, 0x7B))
 function clause decode_FD 0x7D = Some(INVALID(ME0, 0x7D))
 function clause decode_FD 0x7F = Some(INVALID(ME0, 0x7F))
-function clause decode_FD 0xB8 = Some(INVALID(ME0, 0xB8))
+/* 0xB8 is PSH V (decode_FD pattern 0b10 @ reg @ 0b1000). */
 function clause decode_FD 0xBC = Some(INVALID(ME0, 0xBC))
 function clause decode_FD 0xFA = Some(INVALID(ME0, 0xFA))
 $endif

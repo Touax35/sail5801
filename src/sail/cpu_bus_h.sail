@@ -7,6 +7,8 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 // external C functions
 val mem_read_c = impure { _: "mem_read_c" } : (bits(1), bits(16)) -> bits(8)
 val mem_write_c = pure { _: "mem_write_c" } : (bits(1), bits(16), bits(8)) -> unit
+/* uCsim sets this so ME0/ME1 are the loaded image, not the PC-1500 decode. */
+val lh5801_flat_mem = impure { _: "lh5801_flat_mem" } : unit -> bits(1)
 val display_write_c = pure { _: "display_write_c" } : (bits(16), bits(8)) -> unit
 val IN_port_read_c = impure { _: "IN_port_read_c" } : bits(8) -> bits(8)
 

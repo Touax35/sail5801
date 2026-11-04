@@ -11,6 +11,18 @@ static lh5801_mem_read_fn mem_read_hook;
 static lh5801_mem_write_fn mem_write_hook;
 static lh5801_display_fn display_hook;
 static lh5801_in_fn in_hook;
+static int flat_mem;
+
+void lh5801_set_flat_mem(int on)
+{
+  flat_mem = on;
+}
+
+uint64_t lh5801_flat_mem(uint64_t unit)
+{
+  (void) unit;
+  return flat_mem ? 1 : 0;
+}
 
 void lh5801_set_mem_hooks(lh5801_mem_read_fn rd, lh5801_mem_write_fn wr)
 {

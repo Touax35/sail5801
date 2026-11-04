@@ -21,6 +21,11 @@ typedef uint64_t (*lh5801_in_fn)(uint64_t pa);
 void lh5801_set_mem_hooks(lh5801_mem_read_fn rd, lh5801_mem_write_fn wr);
 void lh5801_set_display_hook(lh5801_display_fn fn);
 void lh5801_set_in_hook(lh5801_in_fn fn);
+/* Non-zero: every ME0/ME1 access hits the mem hooks. uCsim uses this.
+   Zero: PC-1500 address decode. Sail calls lh5801_flat_mem(). */
+void lh5801_set_flat_mem(int on);
+/* Sail passes unit as the argument. */
+uint64_t lh5801_flat_mem(uint64_t unit);
 uint64_t lh5801_key_matrix(uint64_t key, uint64_t pa);
 
 /* Standalone PC-1500 frontend. Not linked into uCsim. */
