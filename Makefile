@@ -61,6 +61,17 @@ SAIL_SOURCES := $(shell find src/sail -name "*.sail" 2>/dev/null)
 # Targets
 #==============
 
+# Test configuration
+TEST_BUILD := build/test
+TEST_BIN := ${TEST_BUILD}/lh5801_test
+TEST_CASES := $(sort $(wildcard test/cases/*.lht))
+TEST_SELFTEST := test/selftest/must_fail.lht
+TEST_ARGS ?=
+TEST_C_SRC := ${TEST_BUILD}/cpu_sail.c test/runner/lh5801_test.c \
+	src/ucsim/lh5801_model.c src/ucsim/rts_stub.c src/c/cpu_mem.c
+TEST_CFLAGS := -O2 -Wno-switch ${GMP_CFLAGS} -I${SAIL_DIR}/lib \
+	-I${TEST_BUILD} -Isrc/c -Isrc/ucsim
+
 .PHONY: all build run list clean clean_all test help
 
 all: build
@@ -75,8 +86,14 @@ list: SAIL_SRC := src/sail/list.sail
 list: build
 	./cpu_sail
 
-test:
-	@echo "No tests implemented yet. See docs/project/issues.md"
+# Headless tests: the model is stepped through the uCsim interface
+# (src/ucsim) on a flat memory. No SDL and no ROM are needed.
+# TEST_ARGS passes options to the runner, for example TEST_ARGS="-v -k adc".
+test: ${TEST_BIN}
+	@echo "== runner self-test (every case must be rejected)"
+	@${TEST_BIN} --expect-fail ${TEST_SELFTEST}
+	@echo "== model tests"
+	@${TEST_BIN} ${TEST_ARGS} ${TEST_CASES}
 
 help:
 	@echo "Usage: make [target] [VAR=value]"
@@ -86,7 +103,7 @@ help:
 	@echo "  build            Compile cpu_sail binary"
 	@echo "  run              Build and run the emulator"
 	@echo "  list             Build and generate ISA listing (CSV)"
-	@echo "  test             Run tests (not yet implemented)"
+	@echo "  test             Build and run the headless tests (see test/README.md)"
 	@echo "  clean            Remove generated files"
 	@echo "  clean_all        Remove all artifacts (including generated code)"
 	@echo ""
@@ -125,12 +142,23 @@ cpu_sail.c: ${SAIL_SOURCES}
 	SAIL_DIR=${SAIL_DIR} ${SAIL} ${SAIL_FLAGS} ${SAIL_DEFINES} ${SAIL_SRC}
 	@echo "Generated: $@"
 
+# The test build uses the same Sail options as uCsim (prefix lh_).
+${TEST_BUILD}/cpu_sail.c: ${SAIL_SOURCES}
+	@mkdir -p ${TEST_BUILD}
+	SAIL_DIR=${SAIL_DIR} ${SAIL} -c --c-no-main --c-prefix lh_ \
+		--c-include cpu_rts.h -o ${TEST_BUILD}/cpu_sail src/sail/cpu.sail 2> ${TEST_BUILD}/sail.log \
+		|| { cat ${TEST_BUILD}/sail.log; exit 1; }
+
+${TEST_BIN}: ${TEST_C_SRC} $(wildcard src/c/*.h src/ucsim/*.h)
+	${CC} ${TEST_CFLAGS} ${TEST_C_SRC} ${SAIL_DIR}/lib/*.c -lz ${GMP_LIBS} -o $@
+
 #==============
 # Cleanup
 #==============
 
 clean:
 	rm -f cpu_sail cpu_sail.c cpu_sail.h cpu_main.ml *.o
+	rm -rf build
 	@echo "Cleaned generated files"
 
 clean_all: clean

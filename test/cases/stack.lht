@@ -1,0 +1,54 @@
+# Stack: S points to the next free byte and decreases on a push.
+# Reference: doc/03 (PSH, POP), doc/08 (SJP), doc/09 (RTN)
+#
+# This file is the template for cases that write memory ("expect mem")
+# and for cases that run more than one instruction ("step N").
+
+test psh_a_writes_at_s_then_decrements
+  reg PC=4000 A=5A S=7FFF
+  mem 4000: FD C8
+  step
+  expect S=7FFE PC=4002
+  expect mem 7FFF: 5A
+end
+
+test pop_a_increments_then_reads
+  reg PC=4000 S=7FFE
+  mem 4000: FD 8A
+  mem 7FFF: 5A
+  step
+  expect A=5A S=7FFF PC=4002
+end
+
+test pop_a_zero_sets_z
+  reg PC=4000 A=11 S=7FFE
+  mem 4000: FD 8A
+  mem 7FFF: 00
+  step
+  expect A=00 T.Z=1 S=7FFF PC=4002
+end
+
+test psh_x_pushes_low_then_high
+  reg PC=4000 X=1234 S=7FFF
+  mem 4000: FD 88
+  step
+  expect S=7FFD PC=4002
+  expect mem 7FFE: 12 34      # 7FFE = XH, 7FFF = XL
+end
+
+test sjp_pushes_return_address
+  reg PC=4000 S=7FFF
+  mem 4000: BE 50 00
+  step
+  expect PC=5000 S=7FFD cycles=19
+  expect mem 7FFE: 40 03      # 7FFE = PH, 7FFF = PL of the next instruction
+end
+
+test sjp_then_rtn_returns_to_next_instruction
+  reg PC=4000 S=7FFF
+  mem 4000: BE 50 00
+  mem 5000: 9A
+  step 2
+  expect PC=4003 S=7FFF cycles=30
+  expect mem 7FFE: 40 03      # the return address stays in memory
+end

@@ -1,0 +1,54 @@
+# Self-test of the runner. Every case here has a wrong expectation.
+# "make test" runs this file with --expect-fail: the run fails if the
+# runner accepts any of them. One case per kind of check.
+
+test detects_wrong_register
+  reg PC=4000
+  mem 4000: B5 42
+  step
+  expect A=43 PC=4002
+end
+
+test detects_wrong_flag
+  reg PC=4000
+  mem 4000: B5 00
+  step
+  expect A=00 T.Z=0 PC=4002
+end
+
+test detects_unlisted_register_change
+  reg PC=4000
+  mem 4000: B5 42
+  step
+  expect PC=4002               # A changes but is not listed
+end
+
+test detects_wrong_cycle_count
+  reg PC=4000
+  mem 4000: B5 42
+  step
+  expect A=42 PC=4002 cycles=99
+end
+
+test detects_wrong_memory_value
+  reg PC=4000 A=5A S=7FFF
+  mem 4000: FD C8
+  step
+  expect S=7FFE PC=4002
+  expect mem 7FFF: 5B
+end
+
+test detects_unlisted_memory_write
+  reg PC=4000 A=5A S=7FFF
+  mem 4000: FD C8
+  step
+  expect S=7FFE PC=4002        # the write at 7FFF is not listed
+end
+
+test detects_missing_memory_write
+  reg PC=4000
+  mem 4000: 38                 # NOP
+  step
+  expect PC=4001
+  expect mem 5000: 01
+end

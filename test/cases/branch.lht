@@ -1,0 +1,34 @@
+# Relative branches: the displacement is added to (+) or subtracted from (-)
+# the address of the next instruction.
+# Reference: doc/07_Jump_instructions.md
+#
+# This file is the template for control-flow cases: one case for each of
+# taken forward, taken backward, and not taken.
+
+test bcs_forward_taken
+  reg PC=4000 T.C=1
+  mem 4000: 83 10
+  step
+  expect PC=4012 cycles=10
+end
+
+test bcs_backward_taken
+  reg PC=4000 T.C=1
+  mem 4000: 93 10
+  step
+  expect PC=3FF2 cycles=11
+end
+
+test bcs_not_taken
+  reg PC=4000 T.C=0
+  mem 4000: 83 10
+  step
+  expect PC=4002 cycles=8
+end
+
+test bcr_is_the_opposite_condition
+  reg PC=4000 T.C=1
+  mem 4000: 81 10
+  step
+  expect PC=4002
+end
