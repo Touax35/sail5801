@@ -1,0 +1,37 @@
+# Opcodes that are not instructions in any configuration.
+# The step returns 0 cycles and only the program counter changes.
+
+test illegal_e5
+  reg PC=4000 A=5A T=1D
+  mem 4000: E5
+  step
+  expect PC=4001 cycles=0
+end
+
+test illegal_e7
+  reg PC=4000
+  mem 4000: E7
+  step
+  expect PC=4001 cycles=0
+end
+
+test illegal_f3
+  reg PC=4000
+  mem 4000: F3
+  step
+  expect PC=4001 cycles=0
+end
+
+test illegal_fd_00
+  reg PC=4000 A=5A X=1234
+  mem 4000: FD 00
+  step
+  expect PC=4002 cycles=0
+end
+
+test illegal_fd_fd
+  reg PC=4000
+  mem 4000: FD FD
+  step
+  expect PC=4002 cycles=0
+end

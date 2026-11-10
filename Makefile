@@ -5,161 +5,208 @@
 #
 
 #==============
-# Configuration
+# Build options
 #==============
+#
+# With no option, the model is strictly the LH5801 of the Sharp PC-1500
+# Technical Reference Manual. Each extension is off by default and is
+# turned on with NAME=1. See src/sail/cpu_config.sail.
 
-PROJECT_DIR := $(shell pwd)
-ROM_FILE ?= ${PROJECT_DIR}/etc/PC-1500.ROM
-
-# Sail configuration
-SAIL_DIR ?= $(shell opam var sail:share 2>/dev/null || echo "")
-SAIL ?= $(shell opam var sail:bin 2>/dev/null || echo "")/sail
-SAIL_OUTFILE := cpu_sail
-SAIL_FLAGS := -c --c-no-main --c-include cpu_rts.h -o ${SAIL_OUTFILE}
-
-# Feature flags (can be overridden: make V_REGISTER=1)
 V_REGISTER ?= 0
+VEJ_ON_INTERRUPT_VECTORS ?= 0
+NEW_MNEMONICS ?= 0
+# Not an extension of the CPU: trace comparison with pockemul.json.
 LOG_LEVEL_ALL ?= 0
-USE_NEW_MNEMONICS ?= 0
 
-# Sail source selection
-SAIL_SRC ?= src/sail/cpu.sail
+OPTIONS := V_REGISTER VEJ_ON_INTERRUPT_VECTORS NEW_MNEMONICS LOG_LEVEL_ALL
+$(foreach o,$(OPTIONS),$(if $(filter-out 0 1,$($(o))),$(error $(o) must be 0 or 1, not "$($(o))")))
+
 SAIL_DEFINES :=
+CFG_PARTS :=
 ifeq ($(V_REGISTER),1)
-  SAIL_DEFINES += -DV_REGISTER
+  SAIL_DEFINES += -D V_REGISTER
+  CFG_PARTS += v
+endif
+ifeq ($(VEJ_ON_INTERRUPT_VECTORS),1)
+  SAIL_DEFINES += -D VEJ_ON_INTERRUPT_VECTORS
+  CFG_PARTS += vej
+endif
+ifeq ($(NEW_MNEMONICS),1)
+  SAIL_DEFINES += -D NEW_MNEMONICS
+  CFG_PARTS += n
 endif
 ifeq ($(LOG_LEVEL_ALL),1)
-  SAIL_DEFINES += -DLOG_LEVEL_ALL
-endif
-ifeq ($(USE_NEW_MNEMONICS),1)
-  SAIL_DEFINES += -DUSE_NEW_MNEMONICS
+  SAIL_DEFINES += -D LOG_LEVEL_ALL
+  CFG_PARTS += log
 endif
 
-# C compiler and flags
-CC ?= gcc
-CFLAGS ?= -O2 -Wall -Wextra
+# Each combination of options has its own build directory, so a change of
+# option never reuses objects of another combination.
+empty :=
+space := $(empty) $(empty)
+CFG := $(if $(strip $(CFG_PARTS)),$(subst $(space),-,$(strip $(CFG_PARTS))),strict)
+B := build/$(CFG)
+
+#==============
+# Tools
+#==============
+
+ROM_FILE ?= etc/PC-1500.ROM
+
+SAIL_DIR ?= $(shell opam var sail:share 2>/dev/null)
+SAIL ?= $(shell opam var sail:bin 2>/dev/null)/sail
+SAIL_FLAGS := -c --c-no-main --c-include cpu_rts.h $(SAIL_DEFINES)
+SAIL_SOURCES := $(wildcard src/sail/*.sail)
+SAIL_LIB_SRC := $(wildcard $(SAIL_DIR)/lib/*.c)
+
+CC ?= cc
+CFLAGS ?= -O2
 CFLAGS += -Wno-switch
 
-# SDL3 configuration
 SDL_CFLAGS := $(shell pkg-config --cflags sdl3 2>/dev/null)
 SDL_LIBS := $(shell pkg-config --libs sdl3 2>/dev/null)
+GMP_CFLAGS := $(shell pkg-config --cflags gmp 2>/dev/null || echo "-I$$(brew --prefix 2>/dev/null)/include")
+GMP_LIBS := $(shell pkg-config --libs gmp 2>/dev/null || echo "-L$$(brew --prefix 2>/dev/null)/lib -lgmp")
 
-# GMP configuration (with Homebrew fallback on macOS)
-GMP_CFLAGS := $(shell pkg-config --cflags gmp 2>/dev/null || echo "-I$(shell brew --prefix 2>/dev/null)/include")
-GMP_LIBS := $(shell pkg-config --libs gmp 2>/dev/null || echo "-L$(shell brew --prefix 2>/dev/null)/lib -lgmp")
+INCLUDES := $(GMP_CFLAGS) -I$(SAIL_DIR)/lib -Isrc/c -Isrc/ucsim
+LIBS := -lz $(GMP_LIBS)
 
-# Include and library paths
-SAIL_LIBS := -I${SAIL_DIR}/lib -lz ${GMP_LIBS}
-CFLAGS += ${GMP_CFLAGS} ${SDL_CFLAGS} -I${SAIL_DIR}/lib -I${PROJECT_DIR}/src/c -I${PROJECT_DIR}
-LDFLAGS += ${SDL_LIBS} ${SAIL_LIBS}
+# Headless parts: no SDL.
+HEADLESS_SRC := src/ucsim/rts_stub.c src/c/cpu_mem.c
+HEADERS := $(wildcard src/c/*.h src/ucsim/*.h)
 
-# Source files
-C_SRC := cpu_sail.c ${PROJECT_DIR}/src/c/*.c ${SAIL_DIR}/lib/*.c
-SAIL_SOURCES := $(shell find src/sail -name "*.sail" 2>/dev/null)
+EMU := $(B)/cpu_sail
+TEST_BIN := $(B)/lh5801_test
+LIST_BIN := $(B)/lh5801_list
+
+TEST_ARGS ?=
+TEST_SELFTEST := test/selftest/must_fail.lht
+# test/cases is valid for each combination of options.
+# test/cases-strict needs V_REGISTER=0. test/cases-v needs V_REGISTER=1.
+TEST_CASES := $(sort $(wildcard test/cases/*.lht))
+ifeq ($(V_REGISTER),1)
+  TEST_CASES += $(sort $(wildcard test/cases-v/*.lht))
+else
+  TEST_CASES += $(sort $(wildcard test/cases-strict/*.lht))
+endif
 
 #==============
 # Targets
 #==============
 
-# Test configuration
-TEST_BUILD := build/test
-TEST_BIN := ${TEST_BUILD}/lh5801_test
-TEST_CASES := $(sort $(wildcard test/cases/*.lht))
-TEST_SELFTEST := test/selftest/must_fail.lht
-TEST_ARGS ?=
-TEST_C_SRC := ${TEST_BUILD}/cpu_sail.c test/runner/lh5801_test.c \
-	src/ucsim/lh5801_model.c src/ucsim/rts_stub.c src/c/cpu_mem.c
-TEST_CFLAGS := -O2 -Wno-switch ${GMP_CFLAGS} -I${SAIL_DIR}/lib \
-	-I${TEST_BUILD} -Isrc/c -Isrc/ucsim
-
-.PHONY: all build run list clean clean_all test help
+.PHONY: all build run list test test-config isa isa-check clean help
 
 all: build
 
-build: cpu_sail
-	@echo "Build complete: ./cpu_sail"
+build: $(EMU)
+	@echo "Build complete: $(EMU)"
 
-run: build
-	./cpu_sail -b 0xC000,${ROM_FILE}
+run: $(EMU)
+	$(EMU) -b 0xC000,$(ROM_FILE)
 
-list: SAIL_SRC := src/sail/list.sail
-list: build
-	./cpu_sail
+# One sorted CSV line for each opcode, for the current options.
+list: $(LIST_BIN)
+	@$(LIST_BIN) | grep '^...,' | LC_ALL=C sort
 
-# Headless tests: the model is stepped through the uCsim interface
-# (src/ucsim) on a flat memory. No SDL and no ROM are needed.
-# TEST_ARGS passes options to the runner, for example TEST_ARGS="-v -k adc".
-test: ${TEST_BIN}
+# The tests of one combination of options.
+test-config: $(TEST_BIN)
+	@echo "== model tests ($(CFG))"
+	@$(TEST_BIN) $(TEST_ARGS) $(TEST_CASES)
+
+# All tests: the runner self-test, the strict model, the model with the
+# V register, and the instruction tables in ISA/.
+test: $(TEST_BIN)
 	@echo "== runner self-test (every case must be rejected)"
-	@${TEST_BIN} --expect-fail ${TEST_SELFTEST}
-	@echo "== model tests"
-	@${TEST_BIN} ${TEST_ARGS} ${TEST_CASES}
+	@$(TEST_BIN) --expect-fail $(TEST_SELFTEST)
+	@$(MAKE) --no-print-directory test-config V_REGISTER=0 VEJ_ON_INTERRUPT_VECTORS=0 NEW_MNEMONICS=0 LOG_LEVEL_ALL=0
+	@$(MAKE) --no-print-directory test-config V_REGISTER=1 VEJ_ON_INTERRUPT_VECTORS=0 NEW_MNEMONICS=0 LOG_LEVEL_ALL=0
+	@$(MAKE) --no-print-directory isa-check
+
+# The four instruction tables. The "n" tables contain the old and the new
+# mnemonics.
+ISA_MAKE = $(MAKE) --no-print-directory list VEJ_ON_INTERRUPT_VECTORS=0 LOG_LEVEL_ALL=0
+
+build/isa/lh5801.csv build/isa/lh5801v.csv build/isa/lh5801n.csv build/isa/lh5801vn.csv: $(SAIL_SOURCES) $(HEADLESS_SRC) test/runner/lh5801_list.c
+	@mkdir -p build/isa
+	@$(ISA_MAKE) V_REGISTER=0 NEW_MNEMONICS=0 > build/isa/lh5801.csv
+	@$(ISA_MAKE) V_REGISTER=1 NEW_MNEMONICS=0 > build/isa/lh5801v.csv
+	@{ cat build/isa/lh5801.csv; $(ISA_MAKE) V_REGISTER=0 NEW_MNEMONICS=1; } | LC_ALL=C sort -u > build/isa/lh5801n.csv
+	@{ cat build/isa/lh5801v.csv; $(ISA_MAKE) V_REGISTER=1 NEW_MNEMONICS=1; } | LC_ALL=C sort -u > build/isa/lh5801vn.csv
+
+# Fails when the decoder does not give the committed tables.
+isa-check: build/isa/lh5801.csv
+	@echo "== instruction tables (ISA/*.csv)"
+	@for f in lh5801 lh5801v lh5801n lh5801vn; do \
+		LC_ALL=C sort ISA/$$f.csv | diff - build/isa/$$f.csv > build/isa/$$f.diff \
+		|| { echo "FAIL   ISA/$$f.csv ('<' committed, '>' decoder)"; cat build/isa/$$f.diff; exit 1; }; \
+		echo "PASS   ISA/$$f.csv"; \
+	done
+
+# Writes the tables of the decoder to ISA/. Read the diff before a commit.
+isa: build/isa/lh5801.csv
+	cp build/isa/lh5801.csv build/isa/lh5801v.csv build/isa/lh5801n.csv build/isa/lh5801vn.csv ISA/
 
 help:
-	@echo "Usage: make [target] [VAR=value]"
+	@echo "Usage: make [target] [OPTION=1 ...]"
 	@echo ""
 	@echo "Targets:"
-	@echo "  all              Build the emulator (default)"
-	@echo "  build            Compile cpu_sail binary"
-	@echo "  run              Build and run the emulator"
-	@echo "  list             Build and generate ISA listing (CSV)"
-	@echo "  test             Build and run the headless tests (see test/README.md)"
-	@echo "  clean            Remove generated files"
-	@echo "  clean_all        Remove all artifacts (including generated code)"
+	@echo "  all, build   Build the PC-1500 emulator (needs SDL3)"
+	@echo "  run          Build and run the emulator"
+	@echo "  list         Print the instruction table of the decoder (CSV)"
+	@echo "  test         Run all tests (see test/README.md)"
+	@echo "  test-config  Run the tests of the given options only"
+	@echo "  isa-check    Compare the decoder with ISA/*.csv"
+	@echo "  isa          Write the tables of the decoder to ISA/"
+	@echo "  clean        Remove build/"
 	@echo ""
-	@echo "Configuration variables (override with make VAR=value):"
-	@echo "  V_REGISTER=1              Enable V register (default: 0)"
-	@echo "  LOG_LEVEL_ALL=1           Enable detailed logging (default: 0)"
-	@echo "  USE_NEW_MNEMONICS=1       Use new instruction mnemonics (default: 0)"
-	@echo "  SAIL_SRC=path             Sail source file (default: src/sail/cpu.sail)"
-	@echo "  ROM_FILE=path             PC-1500 ROM file (default: etc/PC-1500.ROM)"
-	@echo "  CC=compiler               C compiler (default: gcc)"
-	@echo "  CFLAGS=flags              C compilation flags (default: -O2 -Wall -Wextra)"
+	@echo "Options (default 0 = strictly the LH5801 of the Sharp manual):"
+	@echo "  V_REGISTER=1                Add the V register instructions"
+	@echo "  VEJ_ON_INTERRUPT_VECTORS=1  Decode F8, FA, FC and FE as VEJ"
+	@echo "  NEW_MNEMONICS=1             Disassemble with the new mnemonics"
+	@echo "  LOG_LEVEL_ALL=1             Emulator: compare with pockemul.json"
 	@echo ""
-	@echo "Examples:"
-	@echo "  make                      Build with defaults"
-	@echo "  make V_REGISTER=1         Build with V register enabled"
-	@echo "  make list V_REGISTER=1    Generate ISA listing with V register"
-	@echo "  make LOG_LEVEL_ALL=1 run  Build with logging and run"
+	@echo "Other variables: ROM_FILE, CC, CFLAGS, TEST_ARGS"
+	@echo "The build directory of the current options is $(B)"
 
 #==============
-# Build Rules
+# Build rules
 #==============
 
-cpu_sail: cpu_sail.c
-	${CC} ${CFLAGS} ${C_SRC} ${LDFLAGS} -o $@
-	@echo "Linked: $@"
+define check_sail
+	@test -x "$(SAIL)" || { echo "Error: Sail compiler not found. Run: opam install sail"; exit 1; }
+endef
 
-cpu_sail.c: ${SAIL_SOURCES}
-	@if [ -z "${SAIL_DIR}" ]; then \
-		echo "Error: Sail not found. Run: opam install sail"; \
-		exit 1; \
-	fi
-	@if [ -z "${SAIL}" ] || [ ! -x "${SAIL}" ]; then \
-		echo "Error: Sail compiler not found at ${SAIL}"; \
-		exit 1; \
-	fi
-	SAIL_DIR=${SAIL_DIR} ${SAIL} ${SAIL_FLAGS} ${SAIL_DEFINES} ${SAIL_SRC}
-	@echo "Generated: $@"
+# Emulator: no symbol prefix, as src/c/cpu_main.c expects.
+$(B)/emu/cpu_sail.c: $(SAIL_SOURCES)
+	$(check_sail)
+	@mkdir -p $(B)/emu
+	SAIL_DIR=$(SAIL_DIR) $(SAIL) $(SAIL_FLAGS) -o $(B)/emu/cpu_sail src/sail/cpu.sail
 
-# The test build uses the same Sail options as uCsim (prefix lh_).
-${TEST_BUILD}/cpu_sail.c: ${SAIL_SOURCES}
-	@mkdir -p ${TEST_BUILD}
-	SAIL_DIR=${SAIL_DIR} ${SAIL} -c --c-no-main --c-prefix lh_ \
-		--c-include cpu_rts.h -o ${TEST_BUILD}/cpu_sail src/sail/cpu.sail 2> ${TEST_BUILD}/sail.log \
-		|| { cat ${TEST_BUILD}/sail.log; exit 1; }
+$(EMU): $(B)/emu/cpu_sail.c $(wildcard src/c/*.c) $(HEADERS)
+	$(CC) $(CFLAGS) $(INCLUDES) $(SDL_CFLAGS) -I$(B)/emu $(B)/emu/cpu_sail.c src/c/*.c $(SAIL_LIB_SRC) $(SDL_LIBS) $(LIBS) -o $@
 
-${TEST_BIN}: ${TEST_C_SRC} $(wildcard src/c/*.h src/ucsim/*.h)
-	${CC} ${TEST_CFLAGS} ${TEST_C_SRC} ${SAIL_DIR}/lib/*.c -lz ${GMP_LIBS} -o $@
+# Model for the tests: the same Sail options as uCsim (prefix lh_).
+$(B)/model/cpu_sail.c: $(SAIL_SOURCES)
+	$(check_sail)
+	@mkdir -p $(B)/model
+	@SAIL_DIR=$(SAIL_DIR) $(SAIL) $(SAIL_FLAGS) --c-prefix lh_ -o $(B)/model/cpu_sail src/sail/cpu.sail 2> $(B)/model/sail.log \
+		|| { cat $(B)/model/sail.log; exit 1; }
 
-#==============
-# Cleanup
-#==============
+$(TEST_BIN): $(B)/model/cpu_sail.c test/runner/lh5801_test.c src/ucsim/lh5801_model.c $(HEADLESS_SRC) $(HEADERS)
+	@$(CC) $(CFLAGS) -w $(INCLUDES) -I$(B)/model $(B)/model/cpu_sail.c test/runner/lh5801_test.c \
+		src/ucsim/lh5801_model.c $(HEADLESS_SRC) $(SAIL_LIB_SRC) $(LIBS) -o $@
+
+# Instruction table program.
+$(B)/list/cpu_sail.c: $(SAIL_SOURCES)
+	$(check_sail)
+	@mkdir -p $(B)/list
+	@SAIL_DIR=$(SAIL_DIR) $(SAIL) $(SAIL_FLAGS) --c-prefix lh_ -o $(B)/list/cpu_sail src/sail/list.sail 2> $(B)/list/sail.log \
+		|| { cat $(B)/list/sail.log; exit 1; }
+
+$(LIST_BIN): $(B)/list/cpu_sail.c test/runner/lh5801_list.c $(HEADLESS_SRC) $(HEADERS)
+	@$(CC) $(CFLAGS) -w $(INCLUDES) -I$(B)/list $(B)/list/cpu_sail.c test/runner/lh5801_list.c \
+		$(HEADLESS_SRC) $(SAIL_LIB_SRC) $(LIBS) -o $@
 
 clean:
-	rm -f cpu_sail cpu_sail.c cpu_sail.h cpu_main.ml *.o
 	rm -rf build
-	@echo "Cleaned generated files"
-
-clean_all: clean
-	@echo "Full cleanup complete"
+	rm -f cpu_sail cpu_sail.c cpu_sail.h

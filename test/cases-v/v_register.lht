@@ -1,0 +1,182 @@
+# V_REGISTER=1: the instructions of the fourth 16-bit register, V.
+# This register is an extension. It is not in the Sharp manual.
+# Each instruction does for V what the manual gives for X, Y and U.
+# The opcodes are in ISA/lh5801v.csv.
+#
+# "make test" runs this directory only with V_REGISTER=1.
+
+test lda_vl
+  reg PC=4000 V=1234
+  mem 4000: 34
+  step
+  expect A=34 PC=4001
+end
+
+test lda_vh
+  reg PC=4000 V=1234
+  mem 4000: B4
+  step
+  expect A=12 PC=4001
+end
+
+test lda_v_indirect
+  reg PC=4000 V=5000
+  mem 4000: 35
+  mem 5000: 5A
+  step
+  expect A=5A PC=4001
+end
+
+test sta_vl
+  reg PC=4000 A=5A V=1234
+  mem 4000: 3A
+  step
+  expect V=125A PC=4001
+end
+
+test sta_vh
+  reg PC=4000 A=5A V=1234
+  mem 4000: 98
+  step
+  expect V=5A34 PC=4001
+end
+
+test sta_v_indirect
+  reg PC=4000 A=5A V=5000
+  mem 4000: 3E
+  step
+  expect PC=4001
+  expect mem 5000: 5A
+end
+
+test ldi_vl
+  reg PC=4000 V=1234
+  mem 4000: 7A 56
+  step
+  expect V=1256 PC=4002
+end
+
+test ldi_vh
+  reg PC=4000 V=1234
+  mem 4000: 78 56
+  step
+  expect V=5634 PC=4002
+end
+
+test inc_v
+  reg PC=4000 V=12FF
+  mem 4000: 74
+  step
+  expect V=1300 PC=4001
+end
+
+test dec_v
+  reg PC=4000 V=1300
+  mem 4000: 76
+  step
+  expect V=12FF PC=4001
+end
+
+test inc_vl
+  reg PC=4000 V=12FF
+  mem 4000: 70
+  step
+  expect V=1200 T.C=1 T.Z=1 T.H=1 PC=4001
+end
+
+test inc_vh
+  reg PC=4000 V=1234
+  mem 4000: FD 70
+  step
+  expect V=1334 PC=4002
+end
+
+test adc_v_indirect
+  reg PC=4000 A=10 V=5000
+  mem 4000: 33
+  mem 5000: 20
+  step
+  expect A=30 PC=4001
+end
+
+test adc_vl
+  reg PC=4000 A=10 V=0020
+  mem 4000: 32
+  step
+  expect A=30 PC=4001
+end
+
+test sbc_vh
+  reg PC=4000 A=50 V=3000 T.C=1
+  mem 4000: B0
+  step
+  expect A=20 T.H=1 PC=4001
+end
+
+test cpi_vl_equal
+  reg PC=4000 V=0050
+  mem 4000: 7E 50
+  step
+  expect T.C=1 T.Z=1 T.H=1 PC=4002
+end
+
+test lin_v
+  reg PC=4000 V=5000
+  mem 4000: 75
+  mem 5000: 5A
+  step
+  expect A=5A V=5001 PC=4001
+end
+
+test sde_v
+  reg PC=4000 A=5A V=5000
+  mem 4000: 73
+  step
+  expect V=4FFF PC=4001
+  expect mem 5000: 5A
+end
+
+test psh_v_pushes_low_then_high
+  reg PC=4000 V=1234 S=7FFF
+  mem 4000: FD B8
+  step
+  expect S=7FFD PC=4002
+  expect mem 7FFE: 12 34
+end
+
+test pop_v
+  reg PC=4000 S=7FFD
+  mem 4000: FD 3A
+  mem 7FFE: 12 34
+  step
+  expect V=1234 S=7FFF PC=4002
+end
+
+test ldx_v
+  reg PC=4000 X=1111 V=1234
+  mem 4000: FD 38
+  step
+  expect X=1234 PC=4002
+end
+
+test stx_v
+  reg PC=4000 X=1234
+  mem 4000: FD 7A
+  step
+  expect V=1234 PC=4002
+end
+
+test adr_v
+  reg PC=4000 A=20 V=1210
+  mem 4000: FD FA
+  step
+  expect V=1230 PC=4002
+end
+
+# The instructions of the manual do not change V.
+test v_is_not_changed_by_x_instructions
+  reg PC=4000 A=5A X=1234 V=ABCD
+  mem 4000: 0A
+  step
+  expect X=125A PC=4001
+end

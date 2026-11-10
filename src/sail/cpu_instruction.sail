@@ -67,7 +67,7 @@ function clause decode_FD 0x35 = Some(INVALID(ME0, 0x35))
 function clause decode_FD 0x37 = Some(INVALID(ME0, 0x37))
 function clause decode_FD 0x38 = Some(INVALID(ME0, 0x38))
 function clause decode_FD 0x39 = Some(INVALID(ME0, 0x39))
-/* 0x3A is POP V (decode_FD pattern 0b00 @ reg @ 0b1010). */
+function clause decode_FD 0x3A = Some(INVALID(ME0, 0x3A)) // POP V
 function clause decode_FD 0x3B = Some(INVALID(ME0, 0x3B))
 function clause decode_FD 0x3C = Some(INVALID(ME0, 0x3C))
 function clause decode_FD 0x3D = Some(INVALID(ME0, 0x3D))
@@ -80,7 +80,7 @@ function clause decode_FD 0x7A = Some(INVALID(ME0, 0x7A))
 function clause decode_FD 0x7B = Some(INVALID(ME0, 0x7B))
 function clause decode_FD 0x7D = Some(INVALID(ME0, 0x7D))
 function clause decode_FD 0x7F = Some(INVALID(ME0, 0x7F))
-/* 0xB8 is PSH V (decode_FD pattern 0b10 @ reg @ 0b1000). */
+function clause decode_FD 0xB8 = Some(INVALID(ME0, 0xB8)) // PSH V
 function clause decode_FD 0xBC = Some(INVALID(ME0, 0xBC))
 function clause decode_FD 0xFA = Some(INVALID(ME0, 0xFA))
 $endif
@@ -1328,7 +1328,7 @@ function clause asm(AM0()) = {
 union clause ast = AM1 : unit
 function clause decode_FD 0xDE = Some(AM1())
 function clause execute(AM1()) = {
-    cpu.DISP = 0b1;
+    cpu.TM = 0b1 @ cpu.A;
     cpu.PC = cpu.PC + 1;
     return 9;
 }
@@ -1387,6 +1387,7 @@ union clause ast = TTA : unit
 function clause decode_FD 0xAA = Some(TTA())
 function clause execute(TTA()) = {
     cpu.A = 0b000 @ cpu.T[H] @ cpu.T[V] @ cpu.T[Z] @ cpu.T[IE] @ cpu.T[C];
+    check_Z(cpu.A);
     cpu.PC = cpu.PC + 1;
     return 9;
 }

@@ -1,137 +1,205 @@
-# Increment and Decrement instructions
+# INC and DEC.
+# The 8-bit forms (A, RL, RH) change C, V, H and Z. The 16-bit forms change no flag.
+# Reference: doc/01_Add_subtract_and_logical_instructions.md
+#
+# INC is [operand] + 01. DEC is [operand] + FF, so C=1 after DEC means "no borrow".
 
-# INC A: Increment accumulator
-test inc_a_normal
+test inc_a
   reg PC=4000 A=42
-  mem 4000: 40
+  mem 4000: DD
   step
-  expect PC=4001 A=43
+  expect A=43 PC=4001
 end
 
-# INC A: sets Z when result is 00
-test inc_a_wraps_to_zero
-  reg PC=4000 A=FF T=0
-  mem 4000: 40
+test inc_a_ff_wraps_to_00
+  reg PC=4000 A=FF
+  mem 4000: DD
   step
-  expect PC=4001 A=00 T.Z=1
+  expect A=00 T.C=1 T.Z=1 T.H=1 PC=4001
 end
 
-# INC A: clears Z when result is non-zero
-test inc_a_clears_z
-  reg PC=4000 A=42 T=4
-  mem 4000: 40
+test inc_a_half_carry
+  reg PC=4000 A=0F
+  mem 4000: DD
   step
-  expect PC=4001 A=43 T.Z=0
+  expect A=10 T.H=1 PC=4001
 end
 
-# DEC A: Decrement accumulator
-test dec_a_normal
+test inc_a_7f_signed_overflow
+  reg PC=4000 A=7F
+  mem 4000: DD
+  step
+  expect A=80 T.H=1 T.V=1 PC=4001
+end
+
+test inc_a_does_not_add_carry
+  reg PC=4000 A=42 T.C=1
+  mem 4000: DD
+  step
+  expect A=43 T.C=0 PC=4001
+end
+
+# 42 + FF = 141
+test dec_a
   reg PC=4000 A=42
-  mem 4000: 41
+  mem 4000: DF
   step
-  expect PC=4001 A=41
+  expect A=41 T.C=1 T.H=1 PC=4001
 end
 
-# DEC A: wraps from 00 to FF
-test dec_a_wraps_from_zero
-  reg PC=4000 A=00 T=0
-  mem 4000: 41
+test dec_a_01_gives_zero
+  reg PC=4000 A=01
+  mem 4000: DF
   step
-  expect PC=4001 A=FF T.Z=1
+  expect A=00 T.C=1 T.Z=1 T.H=1 PC=4001
 end
 
-# INC RL (X low byte)
-test inc_rl_normal
+# 00 + FF = FF: no carry, thus a borrow
+test dec_a_00_wraps_to_ff
+  reg PC=4000 A=00 T.C=1
+  mem 4000: DF
+  step
+  expect A=FF T.C=0 PC=4001
+end
+
+test dec_a_80_signed_overflow
+  reg PC=4000 A=80
+  mem 4000: DF
+  step
+  expect A=7F T.C=1 T.V=1 PC=4001
+end
+
+# The carry of XL does not go to XH.
+test inc_xl_does_not_carry_to_xh
+  reg PC=4000 X=12FF
+  mem 4000: 40
+  step
+  expect X=1200 T.C=1 T.Z=1 T.H=1 PC=4001
+end
+
+test inc_xh
+  reg PC=4000 X=12FF
+  mem 4000: FD 40
+  step
+  expect X=13FF PC=4002
+end
+
+test dec_xl_does_not_borrow_from_xh
+  reg PC=4000 X=1200
+  mem 4000: 42
+  step
+  expect X=12FF PC=4001
+end
+
+test dec_xh
   reg PC=4000 X=1234
-  mem 4000: 04 00
+  mem 4000: FD 42
   step
-  expect PC=4002 X=1235
+  expect X=1134 T.C=1 T.H=1 PC=4002
 end
 
-# INC RH (X high byte)
-test inc_rh_normal
-  reg PC=4000 X=1234
-  mem 4000: 04 01
-  step
-  expect PC=4002 X=1334
-end
-
-# DEC RL (X low byte)
-test dec_rl_normal
-  reg PC=4000 X=1234
-  mem 4000: 05 00
-  step
-  expect PC=4002 X=1233
-end
-
-# DEC RH (X high byte)
-test dec_rh_normal
-  reg PC=4000 X=1234
-  mem 4000: 05 01
-  step
-  expect PC=4002 X=1134
-end
-
-# INC Y (16-bit register)
-test inc_y_16bit
+test inc_yl
   reg PC=4000 Y=1234
-  mem 4000: 08
+  mem 4000: 50
   step
-  expect PC=4001 Y=1235
+  expect Y=1235 PC=4001
 end
 
-# DEC Y (16-bit register)
-test dec_y_16bit
+test inc_yh
   reg PC=4000 Y=1234
-  mem 4000: 09
+  mem 4000: FD 50
   step
-  expect PC=4001 Y=1233
+  expect Y=1334 PC=4002
 end
 
-# INC U (16-bit register)
-test inc_u_16bit
-  reg PC=4000 U=5678
-  mem 4000: 0A
+# 10 + FF = 10F
+test dec_yl
+  reg PC=4000 Y=0010
+  mem 4000: 52
   step
-  expect PC=4001 U=5679
+  expect Y=000F T.C=1 PC=4001
 end
 
-# DEC U (16-bit register)
-test dec_u_16bit
-  reg PC=4000 U=5678
-  mem 4000: 0B
+test dec_yh
+  reg PC=4000 Y=1000
+  mem 4000: FD 52
   step
-  expect PC=4001 U=5677
+  expect Y=0F00 T.C=1 PC=4002
 end
 
-# INC V (16-bit register)
-test inc_v_16bit
-  reg PC=4000 V=ABCD
-  mem 4000: 0C
+test inc_ul
+  reg PC=4000 U=1234
+  mem 4000: 60
   step
-  expect PC=4001 V=ABCE
+  expect U=1235 PC=4001
 end
 
-# DEC V (16-bit register)
-test dec_v_16bit
-  reg PC=4000 V=ABCD
-  mem 4000: 0D
+test inc_uh
+  reg PC=4000 U=1234
+  mem 4000: FD 60
   step
-  expect PC=4001 V=ABCC
+  expect U=1334 PC=4002
 end
 
-# 16-bit overflow: wrap from FFFF to 0000
-test inc_v_wraps_16bit
-  reg PC=4000 V=FFFF T=0
-  mem 4000: 0C
+test dec_ul
+  reg PC=4000 U=0010
+  mem 4000: 62
   step
-  expect PC=4001 V=0000 T.Z=0
+  expect U=000F T.C=1 PC=4001
 end
 
-# 16-bit underflow: wrap from 0000 to FFFF
-test dec_v_wraps_16bit
-  reg PC=4000 V=0000 T=0
-  mem 4000: 0D
+test dec_uh
+  reg PC=4000 U=1000
+  mem 4000: FD 62
   step
-  expect PC=4001 V=FFFF T.Z=0
+  expect U=0F00 T.C=1 PC=4002
+end
+
+test inc_x_carries_to_xh
+  reg PC=4000 X=12FF
+  mem 4000: 44
+  step
+  expect X=1300 PC=4001
+end
+
+test inc_x_ffff_wraps_without_flags
+  reg PC=4000 X=FFFF
+  mem 4000: 44
+  step
+  expect X=0000 PC=4001
+end
+
+test dec_x_0000_wraps_without_flags
+  reg PC=4000 X=0000 T.C=1 T.Z=1
+  mem 4000: 46
+  step
+  expect X=FFFF PC=4001
+end
+
+test inc_y
+  reg PC=4000 Y=12FF
+  mem 4000: 54
+  step
+  expect Y=1300 PC=4001
+end
+
+test dec_y
+  reg PC=4000 Y=1300
+  mem 4000: 56
+  step
+  expect Y=12FF PC=4001
+end
+
+test inc_u
+  reg PC=4000 U=12FF
+  mem 4000: 64
+  step
+  expect U=1300 PC=4001
+end
+
+test dec_u
+  reg PC=4000 U=1300
+  mem 4000: 66
+  step
+  expect U=12FF PC=4001
 end

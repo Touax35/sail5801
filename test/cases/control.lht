@@ -1,121 +1,168 @@
-# Control flow and flag manipulation instructions
+# CPU control instructions and the T register transfers.
+# Reference: doc/06_CPU_control_instructions.md, doc/03 (ATT, TTA)
+#
+# Each case gives the one thing that changes. The runner fails the case if
+# another register, flag or flip-flop changes.
 
-# SEC: Set Carry flag
-test sec_sets_carry
-  reg PC=4000 A=00 T=0
-  mem 4000: FD 30
-  step
-  expect PC=4002 T.C=1 T.Z=0 T.V=0 T.H=0 T.IE=0
-end
-
-# REC: Reset (clear) Carry flag
-test rec_clears_carry
-  reg PC=4000 A=00 T=1
-  mem 4000: FD 31
-  step
-  expect PC=4002 T.C=0 T.Z=0 T.V=0 T.H=0 T.IE=1
-end
-
-# SIE: Set Interrupt Enable
-test sie_sets_ie
-  reg PC=4000 T=0
-  mem 4000: FD 32
-  step
-  expect PC=4002 T.IE=1
-end
-
-# RIE: Reset Interrupt Enable
-test rie_clears_ie
-  reg PC=4000 T=4
-  mem 4000: FD 33
-  step
-  expect PC=4002 T.IE=0
-end
-
-# SPU: Set PU flag (page U)
-test spu_sets_pu
-  reg PC=4000 PU=0
-  mem 4000: FD 34
-  step
-  expect PC=4002 PU=1
-end
-
-# RPU: Reset PU flag
-test rpu_clears_pu
-  reg PC=4000 PU=1
-  mem 4000: FD 35
-  step
-  expect PC=4002 PU=0
-end
-
-# SPV: Set PV flag (page V)
-test spv_sets_pv
-  reg PC=4000 PV=0
-  mem 4000: FD 36
-  step
-  expect PC=4002 PV=1
-end
-
-# RPV: Reset PV flag
-test rpv_clears_pv
-  reg PC=4000 PV=1
-  mem 4000: FD 37
-  step
-  expect PC=4002 PV=0
-end
-
-# SDP: Set Display flag
-test sdp_sets_disp
-  reg PC=4000 DISP=0
-  mem 4000: FD 38
-  step
-  expect PC=4002 DISP=1
-end
-
-# RDP: Reset Display flag
-test rdp_clears_disp
-  reg PC=4000 DISP=1
-  mem 4000: FD 39
-  step
-  expect PC=4002 DISP=0
-end
-
-# ATP: Transfer A to P (P = A, not stored anywhere, affects PC behavior)
-test atp_transfers_a_to_p
-  reg PC=4000 A=42
-  mem 4000: FD 3A
-  step
-  expect PC=4002 A=42
-end
-
-# ITA: Transfer IN to A, set Z if IN is zero
-test ita_reads_in_port
-  reg PC=4000 A=00 IN=55 T=0
-  mem 4000: FD 3B
-  step
-  expect PC=4002 A=55 T.Z=0
-end
-
-# ITA: with IN=00 sets Z flag
-test ita_sets_z_when_in_zero
-  reg PC=4000 A=FF IN=00 T=0
-  mem 4000: FD 3B
-  step
-  expect PC=4002 A=00 T.Z=1
-end
-
-# NOP: No operation
-test nop_does_nothing
-  reg PC=4000 A=42 X=1234 S=5678
-  mem 4000: 00
-  step
-  expect PC=4001 A=42 X=1234 S=5678 T=0
-end
-
-# CDV: Clear Divide flag (clears unused state)
-test cdv_clears_divide_flag
+test sec
   reg PC=4000
-  mem 4000: FD 3D
+  mem 4000: FB
   step
+  expect T.C=1 PC=4001
+end
+
+test rec
+  reg PC=4000 T=1F
+  mem 4000: F9
+  step
+  expect T.C=0 PC=4001
+end
+
+test sie
+  reg PC=4000
+  mem 4000: FD 81
+  step
+  expect T.IE=1 PC=4002
+end
+
+test rie
+  reg PC=4000 T=1F
+  mem 4000: FD BE
+  step
+  expect T.IE=0 PC=4002
+end
+
+test spu
+  reg PC=4000
+  mem 4000: E1
+  step
+  expect PU=1 PC=4001
+end
+
+test rpu
+  reg PC=4000 PU=1 PV=1 DISP=1
+  mem 4000: E3
+  step
+  expect PU=0 PC=4001
+end
+
+test spv
+  reg PC=4000
+  mem 4000: A8
+  step
+  expect PV=1 PC=4001
+end
+
+test rpv
+  reg PC=4000 PU=1 PV=1 DISP=1
+  mem 4000: B8
+  step
+  expect PV=0 PC=4001
+end
+
+test sdp
+  reg PC=4000
+  mem 4000: FD C1
+  step
+  expect DISP=1 PC=4002
+end
+
+test rdp
+  reg PC=4000 PU=1 PV=1 DISP=1
+  mem 4000: FD C0
+  step
+  expect DISP=0 PC=4002
+end
+
+# A -> TM0..TM7, 0 -> TM8
+test am0
+  reg PC=4000 A=5A TM=1FF
+  mem 4000: FD CE
+  step
+  expect TM=05A PC=4002
+end
+
+# A -> TM0..TM7, 1 -> TM8
+test am1
+  reg PC=4000 A=5A
+  mem 4000: FD DE
+  step
+  expect TM=15A PC=4002
+end
+
+test nop
+  reg PC=4000 A=5A X=1234 T=1D
+  mem 4000: 38
+  step
+  expect PC=4001
+end
+
+# The divider is not in the model. Nothing visible changes.
+test cdv
+  reg PC=4000
+  mem 4000: FD 8E
+  step
+  expect PC=4002
+end
+
+# The data bus output is not in the flat memory of the runner.
+test atp
+  reg PC=4000 A=5A
+  mem 4000: FD CC
+  step
+  expect PC=4002
+end
+
+# The runner connects nothing to the IN port: it reads FF.
+test ita_reads_the_in_port
+  reg PC=4000 A=00 IN=FF T.Z=1
+  mem 4000: FD BA
+  step
+  expect A=FF T.Z=0 PC=4002
+end
+
+test att
+  reg PC=4000 A=15
+  mem 4000: FD EC
+  step
+  expect T=15 PC=4002
+end
+
+test att_resets_flags
+  reg PC=4000 A=00 T=1D
+  mem 4000: FD EC
+  step
+  expect T=00 PC=4002
+end
+
+test tta
+  reg PC=4000 T.C=1 T.H=1
+  mem 4000: FD AA
+  step
+  expect A=11 PC=4002
+end
+
+# "Flag Z: 1 when T = 00H"
+test tta_zero_sets_z
+  reg PC=4000 A=55
+  mem 4000: FD AA
+  step
+  expect A=00 T.Z=1 PC=4002
+end
+
+# The BF flip-flop is not in the model. Nothing visible changes.
+test off
+  reg PC=4000 T=1D
+  mem 4000: FD 4C
+  step
+  expect PC=4002
+end
+
+# HLT stops the CPU until an interrupt: the INC A after it must not run.
+test hlt_stops_the_cpu
+  xfail HLT is not in the model: it runs as a NOP
+  reg PC=4000
+  mem 4000: FD B1 DD
+  step 2
   expect PC=4002
 end

@@ -118,6 +118,11 @@ unit printf_hex_c(const_sail_string str, uint64_t d)
 
 unit sprintf_hex_c(sail_string *out, const_sail_string str, uint64_t d)
 {
-  snprintf(*out, 256, str, (int)d);
+  /* Sail creates *out as an empty string of 1 byte. */
+  int n = snprintf(NULL, 0, str, (int)d);
+  if (n < 0)
+    return UNIT;
+  *out = (sail_string)realloc(*out, (size_t)n + 1);
+  snprintf(*out, (size_t)n + 1, str, (int)d);
   return UNIT;
 }

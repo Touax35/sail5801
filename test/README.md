@@ -7,32 +7,40 @@ The tests run the Sail model one instruction at a time and compare the complete 
 Run these commands from the root of the repository:
 
 ```bash
-make test                          # build, then run all tests
-make test TEST_ARGS="-v"           # print each test, not only the failures
-make test TEST_ARGS="-k adc"       # run only the tests with "adc" in the name
+make test                               # build, then run all tests
+make test-config                        # only the cases of the strict model
+make test-config V_REGISTER=1           # only the cases of the model with the V register
+make test-config TEST_ARGS="-v"         # print each test, not only the failures
+make test-config TEST_ARGS="-k adc"     # run only the tests with "adc" in the name
+make isa-check                          # only the instruction tables
 ```
 
-`make test` does two runs:
+`make test` does four runs:
 
 1. The self-test of the runner. Each case in `selftest/must_fail.lht` has a wrong expectation, and the runner must reject all of them.
-2. The model tests in `cases/*.lht`.
+2. The strict model (no build option): `cases/` and `cases-strict/`.
+3. The model with `V_REGISTER=1`: `cases/` and `cases-v/`.
+4. The instruction tables: the decoder must give `ISA/*.csv` for each combination of `V_REGISTER` and `NEW_MNEMONICS`.
 
-The exit status is 0 when all tests pass, 1 when a test fails, and 2 when a test file has a syntax error.
+The exit status of the runner is 0 when all tests pass, 1 when a test fails, and 2 when a test file has a syntax error.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `runner/lh5801_test.c` | The test runner. |
-| `cases/*.lht` | The model tests. `make test` runs each file in this directory. |
+| `runner/lh5801_list.c` | The `main` of the instruction table program (`make list`). |
+| `cases/*.lht` | Instructions of the Sharp manual. These cases must pass with each combination of options. |
+| `cases-strict/*.lht` | Opcodes that are instructions only with an extension. In the strict model they must be illegal. |
+| `cases-v/*.lht` | The V register instructions. Only for `V_REGISTER=1`. |
 | `selftest/must_fail.lht` | Cases that the runner must reject. |
-| `TESTPLAN.md` | The list of test cases to write. |
+| `TESTPLAN.md` | What the tests cover and what they do not cover. |
 
-The runner links the same files as uCsim: the generated model, `src/ucsim/lh5801_model.c`, `src/ucsim/rts_stub.c` and `src/c/cpu_mem.c`. The build output goes to `build/test/`.
+The runner links the same files as uCsim: the generated model, `src/ucsim/lh5801_model.c`, `src/ucsim/rts_stub.c` and `src/c/cpu_mem.c`. The build output of each combination of options goes to `build/<options>/`.
 
 ## Write a test
 
-A test file is a text file with the extension `.lht`. Add a new file to `cases/` and `make test` runs it. No change to the Makefile is necessary.
+A test file is a text file with the extension `.lht`. Add a new file to `cases/`, `cases-strict/` or `cases-v/` and `make test` runs it. No change to the Makefile is necessary.
 
 ```
 # ADC (X): A + (X) + C -> A
@@ -71,22 +79,34 @@ The program counter follows the same rule, so each test must give the expected `
 
 ### Where the expected values come from
 
-Take each expected value from the Sharp PC-1500 Technical Reference Manual (transcribed in `doc/`), not from the output of the model. A test that copies the output of the model cannot find a defect.
+Take the opcode from `ISA/lh5801.csv`. Take each expected value from the Sharp PC-1500 Technical Reference Manual (transcribed in `doc/`), not from the output of the model. A test that copies the output of the model cannot find a defect.
+
+If the manual does not give a value (for example H and V after a shift), select data for which the question does not occur, and write that in a comment. Do not put a cycle count in a case unless you have it from the timing table of the manual: that table is not in `doc/`.
+
+A case for an extension goes in its own directory. It must say in a comment that the behaviour is not from the manual.
 
 ### Known defects
 
 If the model is wrong, write the correct expectation and add an `xfail` line with the reason. The test run stays green. When the model is corrected, the runner reports `XPASS` and fails until you remove the `xfail` line.
 
-## Templates
+## Case files
 
-Each file in `cases/` is a template for one type of test:
-
-| File | Use it as a template for |
+| File | Instructions |
 |---|---|
-| `cases/load.lht` | A simple case with one instruction. |
-| `cases/adc.lht` | Flag tests and addressing modes, including ME1. |
-| `cases/stack.lht` | Memory writes and cases with more than one instruction. |
-| `cases/branch.lht` | Control flow: taken forward, taken backward, not taken. |
+| `cases/load.lht` | `LDI A`. The simplest file: use it as a template. |
+| `cases/transfer.lht` | `LDA`, `LDE`, `LIN`, `LDI`, `LDX`, `STA`, `SDE`, `SIN`, `STX`, `TIN` |
+| `cases/adc.lht`, `sbc.lht`, `adi.lht` | `ADC`, `SBC`, `SBI`, `ADI` |
+| `cases/decimal.lht` | `DCA`, `DCS` |
+| `cases/logic.lht` | `AND`, `ORA`, `EOR`, `ANI`, `ORI`, `EAI` |
+| `cases/compare.lht` | `CPA`, `CPI`, `CIN`, `BIT`, `BII` |
+| `cases/incdec.lht` | `INC`, `DEC` |
+| `cases/shift.lht` | `ROL`, `ROR`, `SHL`, `SHR`, `DRL`, `DRR`, `AEX` |
+| `cases/branch.lht`, `jump.lht` | `JMP`, `BCH`, the conditional branches, `LOP` |
+| `cases/stack.lht`, `subroutine.lht` | `PSH`, `POP`, `SJP`, `RTN`, `RTI`, `VEJ`, `VMJ`, the conditional vector jumps, `ADR` |
+| `cases/control.lht` | The flag and flip-flop instructions, `AM0`, `AM1`, `ITA`, `ATT`, `TTA`, `NOP`, `HLT`, `OFF` |
+| `cases/illegal.lht` | Opcodes that are never instructions |
+| `cases-strict/no_extension.lht` | V register opcodes and `VEJ` F8 to FE are illegal in the strict model |
+| `cases-v/v_register.lht` | The V register instructions |
 
 ## Limits
 

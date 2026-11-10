@@ -1,0 +1,305 @@
+# LDA, LDE, LIN, LDI, LDX, STA, SDE, SIN, STX, TIN.
+# Reference: doc/03_Transfer_and_search_instructions.md, doc/04 (TIN)
+#
+# LDX P is not in this file: the manual does not say which value of the
+# program counter goes to X.
+
+test lda_xl
+  reg PC=4000 X=1234
+  mem 4000: 04
+  step
+  expect A=34 PC=4001
+end
+
+test lda_xh
+  reg PC=4000 X=1234
+  mem 4000: 84
+  step
+  expect A=12 PC=4001
+end
+
+test lda_yl
+  reg PC=4000 Y=1234
+  mem 4000: 14
+  step
+  expect A=34 PC=4001
+end
+
+test lda_uh
+  reg PC=4000 U=1234
+  mem 4000: A4
+  step
+  expect A=12 PC=4001
+end
+
+test lda_zero_sets_z
+  reg PC=4000 A=55 X=1200
+  mem 4000: 04
+  step
+  expect A=00 T.Z=1 PC=4001
+end
+
+test lda_nonzero_resets_z_and_keeps_c_h_v
+  reg PC=4000 X=1234 T.Z=1 T.C=1 T.H=1 T.V=1
+  mem 4000: 04
+  step
+  expect A=34 T.Z=0 PC=4001
+end
+
+test lda_x_indirect
+  reg PC=4000 X=5000
+  mem 4000: 05
+  mem 5000: 5A
+  step
+  expect A=5A PC=4001
+end
+
+test lda_y_indirect_me1
+  reg PC=4000 Y=5000
+  mem 4000: FD 15
+  mem 5000: FF
+  mem1 5000: 5A
+  step
+  expect A=5A PC=4002
+end
+
+test lda_absolute
+  reg PC=4000
+  mem 4000: A5 50 00
+  mem 5000: 5A
+  step
+  expect A=5A PC=4003
+end
+
+test lda_absolute_me1
+  reg PC=4000
+  mem 4000: FD A5 50 00
+  mem 5000: FF
+  mem1 5000: 5A
+  step
+  expect A=5A PC=4004
+end
+
+test lde_x_loads_then_decrements
+  reg PC=4000 X=5000
+  mem 4000: 47
+  mem 5000: 5A
+  step
+  expect A=5A X=4FFF PC=4001
+end
+
+test lde_y_zero_sets_z
+  reg PC=4000 A=55 Y=5000
+  mem 4000: 57
+  step
+  expect A=00 Y=4FFF T.Z=1 PC=4001
+end
+
+test lin_x_loads_then_increments
+  reg PC=4000 X=5000
+  mem 4000: 45
+  mem 5000: 5A
+  step
+  expect A=5A X=5001 PC=4001
+end
+
+test lin_u_zero_sets_z
+  reg PC=4000 A=55 U=5000
+  mem 4000: 65
+  step
+  expect A=00 U=5001 T.Z=1 PC=4001
+end
+
+test ldi_xl
+  reg PC=4000 X=1234
+  mem 4000: 4A 56
+  step
+  expect X=1256 PC=4002
+end
+
+test ldi_xh
+  reg PC=4000 X=1234
+  mem 4000: 48 56
+  step
+  expect X=5634 PC=4002
+end
+
+test ldi_yl_zero_changes_no_flag
+  reg PC=4000 Y=1234
+  mem 4000: 5A 00
+  step
+  expect Y=1200 PC=4002
+end
+
+test ldi_uh
+  reg PC=4000 U=1234
+  mem 4000: 68 56
+  step
+  expect U=5634 PC=4002
+end
+
+# i -> SH, j -> SL
+test ldi_s
+  reg PC=4000
+  mem 4000: AA 12 34
+  step
+  expect S=1234 PC=4003
+end
+
+test ldx_y
+  reg PC=4000 X=1111 Y=1234
+  mem 4000: FD 18
+  step
+  expect X=1234 PC=4002
+end
+
+test ldx_u
+  reg PC=4000 X=1111 U=1234
+  mem 4000: FD 28
+  step
+  expect X=1234 PC=4002
+end
+
+test ldx_s
+  reg PC=4000 X=1111 S=1234
+  mem 4000: FD 48
+  step
+  expect X=1234 PC=4002
+end
+
+test sta_xl
+  reg PC=4000 A=5A X=1234
+  mem 4000: 0A
+  step
+  expect X=125A PC=4001
+end
+
+test sta_xh
+  reg PC=4000 A=5A X=1234
+  mem 4000: 08
+  step
+  expect X=5A34 PC=4001
+end
+
+test sta_yh
+  reg PC=4000 A=5A Y=1234
+  mem 4000: 18
+  step
+  expect Y=5A34 PC=4001
+end
+
+test sta_ul
+  reg PC=4000 A=5A U=1234
+  mem 4000: 2A
+  step
+  expect U=125A PC=4001
+end
+
+test sta_zero_changes_no_flag
+  reg PC=4000 A=00 X=1234
+  mem 4000: 0A
+  step
+  expect X=1200 PC=4001
+end
+
+test sta_x_indirect
+  reg PC=4000 A=5A X=5000
+  mem 4000: 0E
+  step
+  expect PC=4001
+  expect mem 5000: 5A
+end
+
+test sta_u_indirect_me1
+  reg PC=4000 A=5A U=5000
+  mem 4000: FD 2E
+  step
+  expect PC=4002
+  expect mem1 5000: 5A
+end
+
+test sta_absolute
+  reg PC=4000 A=5A
+  mem 4000: AE 50 00
+  step
+  expect PC=4003
+  expect mem 5000: 5A
+end
+
+test sta_absolute_me1
+  reg PC=4000 A=5A
+  mem 4000: FD AE 50 00
+  step
+  expect PC=4004
+  expect mem1 5000: 5A
+end
+
+test sde_x_stores_then_decrements
+  reg PC=4000 A=5A X=5000
+  mem 4000: 43
+  step
+  expect X=4FFF PC=4001
+  expect mem 5000: 5A
+end
+
+test sin_x_stores_then_increments
+  reg PC=4000 A=5A X=5000
+  mem 4000: 41
+  step
+  expect X=5001 PC=4001
+  expect mem 5000: 5A
+end
+
+test sin_y
+  reg PC=4000 A=5A Y=5000
+  mem 4000: 51
+  step
+  expect Y=5001 PC=4001
+  expect mem 5000: 5A
+end
+
+test sde_u
+  reg PC=4000 A=5A U=5000
+  mem 4000: 63
+  step
+  expect U=4FFF PC=4001
+  expect mem 5000: 5A
+end
+
+test stx_y
+  reg PC=4000 X=1234
+  mem 4000: FD 5A
+  step
+  expect Y=1234 PC=4002
+end
+
+test stx_u
+  reg PC=4000 X=1234
+  mem 4000: FD 6A
+  step
+  expect U=1234 PC=4002
+end
+
+test stx_s
+  reg PC=4000 X=1234
+  mem 4000: FD 4E
+  step
+  expect S=1234 PC=4002
+end
+
+# X -> P: the program continues at the address in X.
+test stx_p_jumps_to_x
+  reg PC=4000 X=5000
+  mem 4000: FD 5E
+  step
+  expect PC=5000
+end
+
+test tin_copies_then_increments_x_and_y
+  reg PC=4000 X=5000 Y=6000 T.Z=1
+  mem 4000: F5
+  mem 5000: 5A
+  step
+  expect X=5001 Y=6001 PC=4001
+  expect mem 6000: 5A
+end

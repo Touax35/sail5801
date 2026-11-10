@@ -17,9 +17,9 @@ $include <arith.sail>
 let force_IN_from_reference : bool = false
 // "asm_use_litteral" immediate 16bits values are replaced by "a" "b", immediate 8bits by "i"
 let asm_use_litteral : bool = true
-let log_use_new_mnemonic : bool = true
-//$define VEJ_ON_INTERRUPT_VECTORS
-$define V_REGISTER
+
+// Build options (V_REGISTER, NEW_MNEMONICS, VEJ_ON_INTERRUPT_VECTORS)
+$include "cpu_config.sail"
 
 // Headers
 $include "cpu_string_h.sail"

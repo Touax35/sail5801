@@ -1,123 +1,231 @@
-# Compare instructions: CPA, CPI, BIT, BII, CIN
-# These perform subtraction but don't change A, only set flags
+# CPA, CPI, CIN, BIT, BII: the flags change, the operands do not.
+# Reference: doc/02_Compare_and_bit_test.md, doc/04 (CIN)
+#
+# Comparison is A + n[operand] + 1:
+#   A > [operand]: C=1 Z=0      A = [operand]: C=1 Z=1      A < [operand]: C=0 Z=0
+# H and V change as in an addition. The manual says that they have no meaning here.
 
-# CPA (X): Compare A with memory at (X)
-test cpa_x_equal
-  reg PC=4000 A=42 X=5000 T=0
-  mem 4000: 60 00
-  mem 5000: 42
+# 50 + CF + 1 = 120
+test cpa_xl_greater
+  reg PC=4000 A=50 X=0030
+  mem 4000: 06
   step
-  expect PC=4002 A=42 T.Z=1
+  expect T.C=1 T.H=1 PC=4001
 end
 
-# CPA (X): A > memory
-test cpa_x_greater
-  reg PC=4000 A=50 X=5000 T=0
-  mem 4000: 60 00
-  mem 5000: 42
+test cpa_xl_equal
+  reg PC=4000 A=42 X=0042
+  mem 4000: 06
   step
-  expect PC=4002 A=50 T.Z=0 T.C=0
+  expect T.C=1 T.Z=1 T.H=1 PC=4001
 end
 
-# CPA (X): A < memory (borrow sets C)
-test cpa_x_less
-  reg PC=4000 A=42 X=5000 T=0
-  mem 4000: 60 00
+# 30 + AF + 1 = E0
+test cpa_xl_less
+  reg PC=4000 A=30 X=0050 T.C=1
+  mem 4000: 06
+  step
+  expect T.C=0 T.H=1 PC=4001
+end
+
+test cpa_xh
+  reg PC=4000 A=50 X=3000
+  mem 4000: 86
+  step
+  expect T.C=1 T.H=1 PC=4001
+end
+
+test cpa_yl
+  reg PC=4000 A=50 Y=0030
+  mem 4000: 16
+  step
+  expect T.C=1 T.H=1 PC=4001
+end
+
+test cpa_x_indirect
+  reg PC=4000 A=50 X=5000
+  mem 4000: 07
+  mem 5000: 30
+  step
+  expect T.C=1 T.H=1 PC=4001
+end
+
+test cpa_u_indirect_me1
+  reg PC=4000 A=50 U=5000
+  mem 4000: FD 27
+  mem 5000: FF
+  mem1 5000: 30
+  step
+  expect T.C=1 T.H=1 PC=4002
+end
+
+test cpa_absolute
+  reg PC=4000 A=50
+  mem 4000: A7 50 00
+  mem 5000: 30
+  step
+  expect T.C=1 T.H=1 PC=4003
+end
+
+test cpa_absolute_me1
+  reg PC=4000 A=50
+  mem 4000: FD A7 50 00
+  mem1 5000: 30
+  step
+  expect T.C=1 T.H=1 PC=4004
+end
+
+test cpi_a_greater
+  reg PC=4000 A=50
+  mem 4000: B7 30
+  step
+  expect T.C=1 T.H=1 PC=4002
+end
+
+test cpi_a_equal
+  reg PC=4000 A=42
+  mem 4000: B7 42
+  step
+  expect T.C=1 T.Z=1 T.H=1 PC=4002
+end
+
+test cpi_a_less
+  reg PC=4000 A=30 T.C=1
+  mem 4000: B7 50
+  step
+  expect T.C=0 T.H=1 PC=4002
+end
+
+test cpi_xl_equal
+  reg PC=4000 X=0050
+  mem 4000: 4E 50
+  step
+  expect T.C=1 T.Z=1 T.H=1 PC=4002
+end
+
+# 20 + CF + 1 = F0
+test cpi_xh_less
+  reg PC=4000 X=2000 T.C=1
+  mem 4000: 4C 30
+  step
+  expect T.C=0 T.H=1 PC=4002
+end
+
+test cpi_yl_greater
+  reg PC=4000 Y=0050
+  mem 4000: 5E 30
+  step
+  expect T.C=1 T.H=1 PC=4002
+end
+
+test cpi_uh_greater
+  reg PC=4000 U=5000
+  mem 4000: 6C 30
+  step
+  expect T.C=1 T.H=1 PC=4002
+end
+
+test cin_equal_then_increments_x
+  reg PC=4000 A=42 X=5000
+  mem 4000: F7
+  mem 5000: 42
+  step
+  expect X=5001 T.C=1 T.Z=1 T.H=1 PC=4001
+end
+
+test cin_less_then_increments_x
+  reg PC=4000 A=30 X=5000 T.C=1
+  mem 4000: F7
   mem 5000: 50
   step
-  expect PC=4002 A=42 T.Z=0 T.C=1
+  expect X=5001 T.C=0 T.H=1 PC=4001
 end
 
-# CPI A,#i: Compare A with immediate
-test cpi_equal
-  reg PC=4000 A=42 T=0
-  mem 4000: 31 42
+test bit_x_indirect_no_common_bit_sets_z
+  reg PC=4000 A=F0 X=5000
+  mem 4000: 0F
+  mem 5000: 0F
   step
-  expect PC=4002 A=42 T.Z=1
+  expect T.Z=1 PC=4001
 end
 
-# CPI A,#i: A greater than immediate
-test cpi_greater
-  reg PC=4000 A=50 T=0
-  mem 4000: 31 42
+test bit_x_indirect_common_bit_resets_z
+  reg PC=4000 A=F0 X=5000 T.Z=1
+  mem 4000: 0F
+  mem 5000: 10
   step
-  expect PC=4002 A=50 T.Z=0 T.C=0
+  expect T.Z=0 PC=4001
 end
 
-# CPI A,#i: A less than immediate
-test cpi_less
-  reg PC=4000 A=42 T=0
-  mem 4000: 31 50
+test bit_keeps_c_h_v
+  reg PC=4000 A=F0 X=5000 T.C=1 T.H=1 T.V=1
+  mem 4000: 0F
+  mem 5000: 0F
   step
-  expect PC=4002 A=42 T.Z=0 T.C=1
+  expect T.Z=1 PC=4001
 end
 
-# BIT (X): Test bits in memory, A unchanged
-test bit_x_basic
-  reg PC=4000 A=42 X=5000 T=0
-  mem 4000: 6C 00
-  mem 5000: 42
+test bit_y_indirect_me1
+  reg PC=4000 A=F0 Y=5000
+  mem 4000: FD 1F
+  mem 5000: FF
+  mem1 5000: 0F
   step
-  expect PC=4002 A=42 T.Z=0
+  expect T.Z=1 PC=4002
 end
 
-# BIT (X): All bits match, Z set
-test bit_x_sets_z
-  reg PC=4000 A=FF X=5000 T=0
-  mem 4000: 6C 00
-  mem 5000: 00
+test bit_absolute
+  reg PC=4000 A=F0
+  mem 4000: AF 50 00
+  mem 5000: 0F
   step
-  expect PC=4002 A=FF T.Z=1
+  expect T.Z=1 PC=4003
 end
 
-# BII #i: Test bits immediate
-test bii_basic
-  reg PC=4000 A=AA T=0
-  mem 4000: 3E 55
+test bii_a_no_common_bit_sets_z
+  reg PC=4000 A=F0
+  mem 4000: BF 0F
   step
-  expect PC=4002 A=AA T.Z=1
+  expect T.Z=1 PC=4002
 end
 
-# BII #i: Some bits don't match
-test bii_sets_z
-  reg PC=4000 A=00 T=0
-  mem 4000: 3E FF
+test bii_a_common_bit_resets_z
+  reg PC=4000 A=F0 T.Z=1
+  mem 4000: BF 80
   step
-  expect PC=4002 A=00 T.Z=1
+  expect T.Z=0 PC=4002
 end
 
-# CIN (X): Compare and Increment X
-test cin_x_equal
-  reg PC=4000 A=42 X=5000 T=0
-  mem 4000: 61 00
-  mem 5000: 42
+# The memory does not change.
+test bii_x_indirect_common_bit
+  reg PC=4000 X=5000 T.Z=1
+  mem 4000: 4D 80
+  mem 5000: 81
   step
-  expect PC=4002 A=42 X=5001 T.Z=1
+  expect T.Z=0 PC=4002
 end
 
-# CIN (X): X increments after compare
-test cin_x_increments
-  reg PC=4000 A=42 X=FFFF T=0
-  mem 4000: 61 00
-  mem FFFF: 99
+test bii_x_indirect_no_common_bit
+  reg PC=4000 X=5000
+  mem 4000: 4D 0F
+  mem 5000: F0
   step
-  expect PC=4002 A=42 X=0000 T.Z=0 T.C=1
+  expect T.Z=1 PC=4002
 end
 
-# CIN (X): With less than comparison
-test cin_x_less
-  reg PC=4000 A=30 X=7000 T=0
-  mem 4000: 61 00
-  mem 7000: 50
+test bii_absolute
+  reg PC=4000
+  mem 4000: ED 50 00 0F
+  mem 5000: F0
   step
-  expect PC=4002 A=30 X=7001 T.Z=0 T.C=1
+  expect T.Z=1 PC=4004
 end
 
-# CIN (X): With greater than comparison
-test cin_x_greater
-  reg PC=4000 A=60 X=8000 T=0
-  mem 4000: 61 00
-  mem 8000: 40
+test bii_u_indirect_me1
+  reg PC=4000 U=5000
+  mem 4000: FD 6D 0F
+  mem 5000: FF
+  mem1 5000: F0
   step
-  expect PC=4002 A=60 X=8001 T.Z=0 T.C=0
+  expect T.Z=1 PC=4003
 end

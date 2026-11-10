@@ -1,113 +1,133 @@
-# ADI: Add Immediate (to accumulator and memory forms)
+# ADI: add immediate data to A or to the external memory.
+# Reference: doc/01_Add_subtract_and_logical_instructions.md
+#
+# The manual says: "In the case of ADI to the accumulator, carry is included
+# in the operation." Thus ADI A,i adds C, and ADI to the memory does not.
+# (The "Operation" lines of the manual show "+ C" for the two forms. The
+# cases follow the sentence.)
 
-# ADI A,#i: Add immediate to A
-test adi_a_basic
-  reg PC=4000 A=30 T=0
-  mem 4000: 30 20
+test adi_a
+  reg PC=4000 A=30
+  mem 4000: B3 20
   step
-  expect PC=4002 A=50 T.C=0 T.Z=0
+  expect A=50 PC=4002
 end
 
-# ADI A,#i: Generate carry
-test adi_a_carry
-  reg PC=4000 A=F0 T=0
-  mem 4000: 30 20
+test adi_a_adds_carry
+  reg PC=4000 A=30 T.C=1
+  mem 4000: B3 20
   step
-  expect PC=4002 A=10 T.C=1 T.Z=0
+  expect A=51 T.C=0 PC=4002
 end
 
-# ADI A,#i: Result zero sets Z
-test adi_a_zero
-  reg PC=4000 A=80 T=0
-  mem 4000: 30 80
+# F0 + 20 = 110
+test adi_a_carry_out
+  reg PC=4000 A=F0
+  mem 4000: B3 20
   step
-  expect PC=4002 A=00 T.Z=1 T.C=1
+  expect A=10 T.C=1 PC=4002
 end
 
-# ADI (R),#i: Add immediate to memory at (R)
-test adi_indirect_basic
-  reg PC=4000 X=5000 T=0
-  mem 4000: 34 00 20
+# 80 + 80 = 100: zero, carry, and signed overflow (-128 + -128)
+test adi_a_zero_carry_overflow
+  reg PC=4000 A=80
+  mem 4000: B3 80
+  step
+  expect A=00 T.C=1 T.Z=1 T.V=1 PC=4002
+end
+
+test adi_a_half_carry
+  reg PC=4000 A=08
+  mem 4000: B3 08
+  step
+  expect A=10 T.H=1 PC=4002
+end
+
+# +127 + 1 = -128
+test adi_a_signed_overflow
+  reg PC=4000 A=7F
+  mem 4000: B3 01
+  step
+  expect A=80 T.H=1 T.V=1 PC=4002
+end
+
+test adi_x_indirect
+  reg PC=4000 A=AA X=5000
+  mem 4000: 4F 20
   mem 5000: 30
   step
-  expect PC=4003 A=50 mem 5000: 50 T.C=0
+  expect PC=4002
+  expect mem 5000: 50
 end
 
-# ADI (R),#i: Memory carry out
-test adi_indirect_carry
-  reg PC=4000 X=6000 T=0
-  mem 4000: 34 00 F0
-  mem 6000: 20
+test adi_x_indirect_does_not_add_carry
+  reg PC=4000 X=5000 T.C=1
+  mem 4000: 4F 20
+  mem 5000: 30
   step
-  expect PC=4003 mem 6000: 10 T.C=1
+  expect T.C=0 PC=4002
+  expect mem 5000: 50
 end
 
-# ADI (ab),#i: Add immediate to absolute address
-test adi_absolute_basic
-  reg PC=4000 T=0
-  mem 4000: 34 01 70 00 30
-  mem 7000: 20
+test adi_x_indirect_carry_out
+  reg PC=4000 X=5000
+  mem 4000: 4F 20
+  mem 5000: F0
   step
-  expect PC=4005 mem 7000: 50 T.C=0
+  expect T.C=1 PC=4002
+  expect mem 5000: 10
 end
 
-# ADI (ab),#i: Absolute address carry
-test adi_absolute_carry
-  reg PC=4000 T=0
-  mem 4000: 34 01 80 00 FF
-  mem 8000: 01
+test adi_x_indirect_zero
+  reg PC=4000 X=5000
+  mem 4000: 4F 01
+  mem 5000: FF
   step
-  expect PC=4005 mem 8000: 00 T.C=1 T.Z=1
+  expect T.C=1 T.Z=1 T.H=1 PC=4002
+  expect mem 5000: 00
 end
 
-# ADI #(ab),#i: ME1 form with absolute address in operand
-test adi_me1_basic
-  xfail ME1 (page 1) memory access needs verification
-  reg PC=4000 T=0
-  mem1 7000: 20
-  mem 4000: 34 03 70 00 30
+test adi_y_indirect
+  reg PC=4000 Y=5000
+  mem 4000: 5F 20
+  mem 5000: 30
   step
-  expect PC=4005 mem1 7000: 50 T.C=0
+  expect PC=4002
+  expect mem 5000: 50
 end
 
-# Half-carry in ADI A
-test adi_a_half_carry
-  reg PC=4000 A=08 T=0
-  mem 4000: 30 08
+test adi_u_indirect
+  reg PC=4000 U=5000
+  mem 4000: 6F 20
+  mem 5000: 30
   step
-  expect PC=4002 A=10 T.H=1
+  expect PC=4002
+  expect mem 5000: 50
 end
 
-# Overflow in ADI A (two positive numbers -> negative)
-test adi_a_overflow_pos_plus_pos
-  reg PC=4000 A=7F T=0
-  mem 4000: 30 01
+test adi_x_indirect_me1
+  reg PC=4000 X=5000
+  mem 4000: FD 4F 20
+  mem1 5000: 30
   step
-  expect PC=4002 A=80 T.V=1
+  expect PC=4003
+  expect mem1 5000: 50
 end
 
-# Overflow in ADI A (two negative numbers -> positive)
-test adi_a_overflow_neg_plus_neg
-  reg PC=4000 A=80 T=0
-  mem 4000: 30 80
+test adi_absolute
+  reg PC=4000
+  mem 4000: EF 50 00 20
+  mem 5000: 30
   step
-  expect PC=4002 A=00 T.V=1 T.Z=1
+  expect PC=4004
+  expect mem 5000: 50
 end
 
-# ADI (R) with Y register
-test adi_indirect_y
-  reg PC=4000 Y=6000 T=0
-  mem 4000: 34 01 40
-  mem 6000: 30
+test adi_absolute_me1
+  reg PC=4000
+  mem 4000: FD EF 50 00 20
+  mem1 5000: 30
   step
-  expect PC=4003 mem 6000: 70
-end
-
-# ADI (R) with U register
-test adi_indirect_u
-  reg PC=4000 U=7000 T=0
-  mem 4000: 34 02 50
-  mem 7000: 40
-  step
-  expect PC=4003 mem 7000: 90
+  expect PC=4005
+  expect mem1 5000: 50
 end

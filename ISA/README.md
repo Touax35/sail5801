@@ -1,47 +1,38 @@
+# Instruction tables
 
+Each file is the instruction table that the decoder gives for one combination of build options. One line is `mnemonic,operands,bytes`. `INV` is an opcode that is not an instruction.
 
+| File | Options | Contents |
+|---|---|---|
+| `lh5801.csv` | none | Strictly the instructions of the "Sharp pocket computer PC-1500 Technical Reference Manual". |
+| `lh5801n.csv` | `NEW_MNEMONICS=1` | The table above, and a second line with the new mnemonic for each instruction that has one. |
+| `lh5801v.csv` | `V_REGISTER=1` | Adds the instructions of the 16-bit V register. |
+| `lh5801vn.csv` | `V_REGISTER=1 NEW_MNEMONICS=1` | The V register and the new mnemonics. |
 
-** 2 ISA definitions (each with or without new mnemonics)
+The new mnemonics (the old ones stay valid):
 
-* lh5801.csv
-  strictly compliant with mnemonics from "Sharp pocket computer PC-1500 Technical Reference Manual"
+```
+adc,i,B3 i     <=> ADI,A i
+and,i,B9 i     <=> ANI,A i
+bit,i,BF i     <=> BII,A i
+cpa,i,B7 i     <=> CPI,A i
+lda,i,B5 i     <=> LDI,A i
+lds,ab,AA a b  <=> LDI,S ab
+ora,i,BB i     <=> ORI,A i
+sbc,i,B1 i     <=> SBI,A i
+xor,i,BD i     <=> EAI,i
+```
 
-* lh5801n.csv
-  strictly compliant but additional mnemonics (old mnmonics are still valid)
-   adc,i,B3 i     <=> ADI,A i
-   and,i,B9 i     <=> ANI,A i
-   bit,i,BF i     <=> BII,A i
-   cpa,i,B7 i     <=> CPI,A i
-   lda,i,B5 i     <=> LDI,A i
-   lds,ab,AA a b  <=> LDI,S ab
-   ora,i,BB i     <=> ORI,A i
-   sbc,i,B1 i     <=> SBI,A i
-   xor,i,BD i     <=> EAI,i
+The manual names the exclusive OR `EOR`. The tables contain `XOR` for the same opcodes.
 
-* lh5801v.csv
-  add a 16 bits V register
+## Check and regenerate
 
-* lh5801vn.csv
-  add a 16 bits V register (with the new mnemonics)
+Run these commands from the root of the repository:
 
-* How those files are generated
-- edit src/cpu_list.sail and force those 2 lines
-let log_use_new_mnemonic : bool = false
-// $define V_REGISTER
-( make clean ; make list ) | grep '^...,' | sort > lh5801.csv
+```bash
+make isa-check    # fails if the decoder does not give these tables (part of "make test")
+make isa          # writes the tables of the decoder to this directory
+make list V_REGISTER=1 NEW_MNEMONICS=1    # prints the table of one combination
+```
 
-- edit src/cpu_list.sail and force those 2 lines
-let log_use_new_mnemonic : bool = true
-// $define V_REGISTER
-( cat lh5801.csv ; make clean ; make list ) | grep '^...,' | sort | uniq > lh5801n.csv
-
-- edit src/cpu_list.sail and force those 2 lines
-let log_use_new_mnemonic : bool = false
-$define V_REGISTER
-( make clean ; make list ) | grep '^...,' | sort > lh5801v.csv
-
-- edit src/cpu_list.sail and force those 2 lines
-let log_use_new_mnemonic : bool = true
-$define V_REGISTER
-( cat lh5801v.csv ; make clean ; make list ) | grep '^...,' | sort | uniq > lh5801vn.csv
-
+`make isa-check` does not depend on the order of the lines. `make isa` writes the lines in the order of `LC_ALL=C sort`.

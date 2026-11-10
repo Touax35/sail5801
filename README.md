@@ -1,131 +1,82 @@
-# sail-lh5801: LH5801 CPU Model in Sail
+# sail-lh5801
 
-![Test](https://github.com/lionel-/CCLH5801/actions/workflows/test.yml/badge.svg)
+A model of the Sharp LH5801 microprocessor, the CPU of the Sharp PC-1500 pocket computer. The model is written in [Sail](https://github.com/rems-project/sail), and the Sail compiler translates it to C.
 
-A formal executable specification of the Sharp LH5801 8-bit microprocessor (used in the PC-1500 pocket computer), written in [Sail](https://github.com/rems-project/sail).
-
-**Project Status:** Core CPU model complete. Timer and interrupts working. See [test/TESTPLAN.md](test/TESTPLAN.md) for coverage and missing features.
-
-SPDX-License-Identifier: GPL-3.0-or-later  
+SPDX-License-Identifier: GPL-3.0-or-later
 Copyright (C) 2026 Lionel Tchernatinsky
 
-## What is this?
+## Strict model and extensions
 
-This is an ISA-level simulator of the LH5801 used by the PC-1500 pocket computer. It provides:
+With no build option, the model is strictly the LH5801 of the *Sharp pocket computer PC-1500 Technical Reference Manual*. An opcode that the manual does not give is not an instruction: the decoder gives `INV`, and the step returns 0 cycles.
 
-- **Formal CPU specification** in Sail (executable, machine-checkable)
-- **Instruction-accurate model** that generates C code via the Sail compiler
-- **Flat-memory mode** for regression testing (uCsim interface)
-- **PC-1500 bus decoder** with address mapping and display/keyboard hooks
-- **Headless test runner** for automated correctness testing
+Each extension is off by default. Turn it on with a `make` variable:
 
-The model can be used by:
-- [PockEmul](https://github.com/matsumo/PockEmul) (external emulator)
-- uCsim (real PC-1500 emulator)
-- Your own applications (via C API)
+| Option | Effect |
+|---|---|
+| `V_REGISTER=1` | Adds the instructions of a fourth 16-bit register, V. In the opcodes, V has the register number 3, which the manual does not use. |
+| `VEJ_ON_INTERRUPT_VECTORS=1` | Decodes F8, FA, FC and FE as `VEJ`. The manual stops `VEJ` at F6. |
+| `NEW_MNEMONICS=1` | Changes the disassembly only: the immediate instructions on A get short mnemonics (`ADI A,i` becomes `adc i`). |
+
+`LOG_LEVEL_ALL=1` is not an extension of the CPU. It makes the emulator compare each instruction with a PockEmul trace in `pockemul.json`.
+
+The options are Sail preprocessor symbols with the same names (`sail -D V_REGISTER`). `src/sail/cpu_config.sail` describes them. Do not put a `$define` of an option in a source file.
+
+Each combination of options has its own directory in `build/`: `build/strict`, `build/v`, `build/v-n`, and so on.
 
 ## Prerequisites
 
-- **Sail**: `opam install sail`
-- **GMP**: `brew install gmp` (or `apt-get install libgmp-dev` on Linux)
-- **SDL3**: `brew install SDL3` (or `apt-get install libsdl3-dev` on Linux)
+- Sail: `opam install sail`
+- GMP: `brew install gmp`, or `apt-get install libgmp-dev`
+- SDL3, for the emulator only: `brew install sdl3`
 
-## Usage
-
-**Emulator:**
-```bash
-make clean && make && make run
-```
-
-**ISA listing** (see [ISA/README.md](ISA/README.md)):
-```bash
-make clean && make list | grep '^...,' | sort > lh5801.csv
-```
-
-**Tests:**
-```bash
-make test                   # Run all headless tests
-make test TEST_ARGS="-v"    # Verbose output
-make test TEST_ARGS="-k adc" # Run only tests matching 'adc'
-```
-
-## Architecture
-
-The LH5801 is an 8-bit CPU with:
-- **Registers:** A (accumulator), X/Y/U/V (16-bit), S (stack pointer), PC (program counter)
-- **Flags:** T register (Carry, IE, Zero, Overflow, Half-carry)
-- **Memory:** 64KB address space, with PC-1500 bus decoder for RAM/ROM/display/keyboard
-- **Instructions:** 64 base opcodes + FD prefixed opcodes, 1–3 byte encoding
-
-See [ISA/README.md](ISA/README.md) for the full instruction set.
-
-## API
-
-### C Interface (src/ucsim/lh5801_model.h)
-
-```c
-void lh5801_model_init(void);              /* Initialize Sail runtime */
-void lh5801_reset(uint16_t pc);            /* Reset CPU with entry point */
-int lh5801_step(void);                     /* Execute one instruction, return cycles */
-void lh5801_get_regs(struct lh5801_regs *r);
-void lh5801_set_regs(const struct lh5801_regs *r);
-```
-
-### Memory Interface (lh5801_hooks.h)
-
-```c
-void lh5801_set_display_hook(void (*fn)(uint64_t addr, uint64_t byte));
-void lh5801_set_in_hook(uint64_t (*fn)(uint64_t port));
-```
-
-### Headless Testing (test/README.md)
-
-Run CPU instructions and compare complete machine state (registers, flags, memory) against expected values. Test format is `.lht` (Lionel's HiTeste format).
-
-## Building
-
-### Default (emulator with SDL3 GUI)
+## Use
 
 ```bash
-make              # Builds cpu_sail executable
-make run          # Run the emulator
-make clean        # Remove build artifacts
+make test                  # all tests; needs no SDL and no ROM
+make list                  # instruction table of the strict CPU, as CSV
+make list V_REGISTER=1     # instruction table with the V register
+make run                   # build and run the PC-1500 emulator (strict CPU)
+make run V_REGISTER=1      # the same with the V register
+make help
 ```
 
-### Configuration
+`make run` needs a PC-1500 ROM in `etc/PC-1500.ROM` (or `ROM_FILE=path`).
 
-```bash
-make LOG_LEVEL_ALL=1      # Enable detailed trace output to stdout
-make V_REGISTER=1         # Include V register in ISA listing (default: 9 registers)
-```
+## Contents
 
-### Emulator Keyboard Mapping
-
-| Host Key | PC-1500 Key |
+| Path | Contents |
 |---|---|
-| F1–F6 | F1–F6 |
-| ↑ ↓ ← → | Cursor keys |
+| `src/sail/` | The Sail model. `cpu.sail` is the CPU, `list.sail` prints the instruction table. |
+| `src/c/` | C support code and the SDL3 PC-1500 emulator (`cpu_main.c`). |
+| `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`). uCsim and the tests use it. |
+| `doc/` | The instruction descriptions of the Sharp manual, transcribed. |
+| `ISA/` | The instruction tables, one for each combination of `V_REGISTER` and `NEW_MNEMONICS`. |
+| `test/` | The tests. See `test/README.md`. |
+
+## Known differences from the manual
+
+- `HLT` and `OFF` run as `NOP`. The halt state and the BF flip-flop are not in the model.
+- The timer does not count, and only the timer interrupt request is served.
+- The disassembler prints `XOR` where the manual prints `EOR`.
+
+`test/TESTPLAN.md` lists what the tests do not verify.
+
+## Emulator keys
+
+| Host key | PC-1500 key |
+|---|---|
+| F1 to F6 | F1 to F6 |
+| Arrow keys | Arrow keys |
 | Return | ENTER |
 | Caps Lock | SML |
 | Backspace | CL |
 | Tab | MODE |
 | Escape | OFF |
 | Left Ctrl | DEF |
-| Left Cmd/Windows | RCL |
-| Left Alt/Option | SHIFT |
-| Caret (^) | UPDOWN |
+| Left Cmd / Windows | RCL |
+| Left Alt / Option | SHIFT |
+| `^` | Up/down arrow key |
 
-## Development
+## Reference
 
-- **Source:** `src/sail/` — Sail model
-- **C API:** `src/ucsim/lh5801_model.c` — Interface to generated model
-- **Tests:** `test/cases/` — Regression test cases (`.lht` format)
-- **ISA:** `ISA/` — Machine-generated instruction listing
-
-See [docs/project/issues.md](../docs/project/issues.md) for quality evaluation and improvement roadmap.
-
-## References
-
-- [PockEmul](https://github.com/matsumo/PockEmul) — Reference emulator
-- [Sail](https://github.com/rems-project/sail) — ISA specification language
-- [Sharp PC-1500](https://en.wikipedia.org/wiki/Sharp_PC-1500) — Pocket computer
+- PockEmul: https://github.com/matsumo/PockEmul

@@ -1,128 +1,157 @@
-# DCA/DCS: Decimal (BCD) arithmetic
-# These instructions treat byte operands as two BCD digits (0-9 each)
+# DCA and DCS: decimal (BCD) addition and subtraction.
+# Reference: doc/01_Add_subtract_and_logical_instructions.md
+#
+# DCA:  1) A + 66 -> A   2) A + [operand] + C -> A   3) A + DA -> A
+# DCS:  1) A + n[operand] + C -> A                   2) A + DA -> A
+# The flags C, H, Z and V come from the binary addition (step 2 of DCA,
+# step 1 of DCS). DA depends on C and H: 00 -> 9A, 01 -> A0, 10 -> FA, 11 -> 00.
+# For DCS, C=1 means "no borrow", as for SBC.
 
-# DCA A,#i: Decimal add immediate
-test dca_basic
-  reg PC=4000 A=09 T=0
-  mem 4000: 51 01
+# 09+66=6F, 6F+01=70 (H), 70+A0 -> 10
+test dca_09_plus_01
+  reg PC=4000 A=09 X=5000
+  mem 4000: 8C
+  mem 5000: 01
   step
-  expect PC=4002 A=10 T.C=0 T.Z=0
+  expect A=10 T.H=1 PC=4001
 end
 
-# DCA A,#i: Two digits normal
-test dca_two_digits
-  reg PC=4000 A=23 T=0
-  mem 4000: 51 17
-  step
-  expect PC=4002 A=40 T.C=0
-end
-
-# DCA A,#i: Carry out from addition
-test dca_carry_out
-  reg PC=4000 A=99 T=0
-  mem 4000: 51 01
-  step
-  expect PC=4002 A=00 T.C=1 T.Z=1
-end
-
-# DCA A,#i: Digit wrap (99+01=100->00 with carry)
-test dca_digit_wrap
-  reg PC=4000 A=95 T=0
-  mem 4000: 51 05
-  step
-  expect PC=4002 A=00 T.C=1 T.Z=1
-end
-
-# DCA (X): Decimal add from memory
-test dca_memory
-  reg PC=4000 A=23 X=5000 T=0
-  mem 4000: 42 00
+# 23+66=89, 89+17=A0 (H), A0+A0 -> 40
+test dca_23_plus_17
+  reg PC=4000 A=23 X=5000
+  mem 4000: 8C
   mem 5000: 17
   step
-  expect PC=4002 A=40 mem 5000: 40 T.C=0
+  expect A=40 T.H=1 PC=4001
 end
 
-# DCA (R),#i: Decimal add immediate to memory
-test dca_immediate_memory
-  reg PC=4000 X=6000 T=0
-  mem 4000: 42 01 25
-  mem 6000: 34
+# 12+66=78, 78+34=AC (no C, no H, V), AC+9A -> 46
+test dca_12_plus_34
+  reg PC=4000 A=12 X=5000
+  mem 4000: 8C
+  mem 5000: 34
   step
-  expect PC=4003 mem 6000: 59
+  expect A=46 T.V=1 PC=4001
 end
 
-# DCS A,#i: Decimal subtract immediate
-test dcs_basic
-  reg PC=4000 A=10 T=0
-  mem 4000: 50 01
+# 78+34+1=AD, AD+9A -> 47
+test dca_adds_carry
+  reg PC=4000 A=12 X=5000 T.C=1
+  mem 4000: 8C
+  mem 5000: 34
   step
-  expect PC=4002 A=09 T.C=0
+  expect A=47 T.C=0 T.V=1 PC=4001
 end
 
-# DCS A,#i: Two digits
-test dcs_two_digits
-  reg PC=4000 A=50 T=0
-  mem 4000: 50 23
+# 99+66=FF, FF+01=100 (C, H, Z), 00+00 -> 00
+test dca_99_plus_01_gives_carry
+  reg PC=4000 A=99 X=5000
+  mem 4000: 8C
+  mem 5000: 01
   step
-  expect PC=4002 A=27 T.C=0
+  expect A=00 T.C=1 T.H=1 T.Z=1 PC=4001
 end
 
-# DCS A,#i: Borrow out
-test dcs_borrow
-  reg PC=4000 A=05 T=0
-  mem 4000: 50 10
+# 50+66=B6, B6+50=106 (C), 06+FA -> 00.
+# Z comes from step 2 (06), so Z stays 0 although A is 00.
+test dca_50_plus_50_z_is_from_binary_sum
+  reg PC=4000 A=50 X=5000
+  mem 4000: 8C
+  mem 5000: 50
   step
-  expect PC=4002 A=95 T.C=1
+  expect A=00 T.C=1 PC=4001
 end
 
-# DCS A,#i: Result is zero
-test dcs_zero
-  reg PC=4000 A=42 T=0
-  mem 4000: 50 42
+test dca_y_indirect
+  reg PC=4000 A=09 Y=5000
+  mem 4000: 9C
+  mem 5000: 01
   step
-  expect PC=4002 A=00 T.Z=1 T.C=0
+  expect A=10 T.H=1 PC=4001
 end
 
-# DCS (X): Decimal subtract from memory
-test dcs_memory
-  reg PC=4000 A=50 X=5000 T=0
-  mem 4000: 43 00
+test dca_u_indirect
+  reg PC=4000 A=09 U=5000
+  mem 4000: AC
+  mem 5000: 01
+  step
+  expect A=10 T.H=1 PC=4001
+end
+
+test dca_x_indirect_me1
+  reg PC=4000 A=09 X=5000
+  mem 4000: FD 8C
+  mem1 5000: 01
+  step
+  expect A=10 T.H=1 PC=4002
+end
+
+# 10+FE+1=10F (C), 0F+FA -> 09
+test dcs_10_minus_01
+  reg PC=4000 A=10 X=5000 T.C=1
+  mem 4000: 0C
+  mem 5000: 01
+  step
+  expect A=09 PC=4001
+end
+
+# 50+DC+1=12D (C), 2D+FA -> 27
+test dcs_50_minus_23
+  reg PC=4000 A=50 X=5000 T.C=1
+  mem 4000: 0C
   mem 5000: 23
   step
-  expect PC=4002 A=27 mem 5000: 27 T.C=0
+  expect A=27 PC=4001
 end
 
-# DCS (R),#i: Decimal subtract immediate from memory
-test dcs_immediate_memory
-  reg PC=4000 X=6000 T=0
-  mem 4000: 43 01 15
-  mem 6000: 50
+# 25+F9+1=11F (C), 1F+FA -> 19
+test dcs_25_minus_06
+  reg PC=4000 A=25 X=5000 T.C=1
+  mem 4000: 0C
+  mem 5000: 06
   step
-  expect PC=4003 mem 6000: 35
+  expect A=19 PC=4001
 end
 
-# Decimal mode carries into next digit
-test dca_digit_carry_in
-  reg PC=4000 A=08 T=0
-  mem 4000: 51 04
+# 50+DC+0=12C (C), 2C+FA -> 26: C=0 before the instruction takes 1 more
+test dcs_borrow_in
+  reg PC=4000 A=50 X=5000
+  mem 4000: 0C
+  mem 5000: 23
   step
-  expect PC=4002 A=12
+  expect A=26 T.C=1 PC=4001
 end
 
-# Invalid BCD: non-digit in one position
-test dca_invalid_bcd_high_digit
-  xfail Invalid BCD handling depends on implementation
-  reg PC=4000 A=9A T=0
-  mem 4000: 51 01
+# 05+EF+1=F5 (no C, H), F5+A0 -> 95, C=0 is the borrow
+test dcs_05_minus_10_borrow_out
+  reg PC=4000 A=05 X=5000 T.C=1
+  mem 4000: 0C
+  mem 5000: 10
   step
-  expect PC=4002 A=00 T.C=1
+  expect A=95 T.C=0 T.H=1 PC=4001
 end
 
-# Invalid BCD: non-digit in one position (low)
-test dca_invalid_bcd_low_digit
-  xfail Invalid BCD handling depends on implementation
-  reg PC=4000 A=A0 T=0
-  mem 4000: 51 01
+# 42+BD+1=100 (C, H, Z), 00+00 -> 00
+test dcs_equal_sets_z
+  reg PC=4000 A=42 X=5000 T.C=1
+  mem 4000: 0C
+  mem 5000: 42
   step
-  expect PC=4002 A=01
+  expect A=00 T.Z=1 T.H=1 PC=4001
+end
+
+test dcs_y_indirect
+  reg PC=4000 A=50 Y=5000 T.C=1
+  mem 4000: 1C
+  mem 5000: 23
+  step
+  expect A=27 PC=4001
+end
+
+test dcs_u_indirect_me1
+  reg PC=4000 A=50 U=5000 T.C=1
+  mem 4000: FD 2C
+  mem1 5000: 23
+  step
+  expect A=27 PC=4002
 end

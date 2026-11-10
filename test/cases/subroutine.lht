@@ -1,0 +1,252 @@
+# VEJ, VMJ, the conditional vector jumps, RTI, ADR, and PSH/POP of Y and U.
+# Reference: doc/08_Subroutine_jump_instructions.md, doc/09_Return_instructions.md,
+#            doc/01 (ADR), doc/03 (PSH, POP)
+# stack.lht has SJP, RTN, PSH/POP of A and PSH X.
+#
+# The return address is pushed low byte first: PL -> (S), then PH -> (S-1).
+# The vector is at FF00+i: (FF00+i) -> PH, (FF00+i+1) -> PL.
+#
+# The manual says "The flag Z is reset" for VEJ only. It says nothing about
+# the flags for VMJ and the conditional vector jumps. The model resets Z for
+# all of them, as PockEmul does. No case below depends on that: the cases of
+# VMJ and of the conditional jumps start with Z=0. VZS taken and VZR not
+# taken need Z=1 and are not tested for that reason.
+
+test vej_c0
+  reg PC=4000 S=7FFF T.Z=1 T.C=1
+  mem 4000: C0
+  mem FFC0: 50 00
+  step
+  expect PC=5000 S=7FFD T.Z=0
+  expect mem 7FFE: 40 01
+end
+
+# F6 is the last VEJ of the manual.
+test vej_f6
+  reg PC=4000 S=7FFF
+  mem 4000: F6
+  mem FFF6: 51 23
+  step
+  expect PC=5123 S=7FFD
+  expect mem 7FFE: 40 01
+end
+
+test vmj
+  reg PC=4000 S=7FFF
+  mem 4000: CD 10
+  mem FF10: 50 00
+  step
+  expect PC=5000 S=7FFD
+  expect mem 7FFE: 40 02
+end
+
+test vcs_taken
+  reg PC=4000 S=7FFF T.C=1
+  mem 4000: C3 10
+  mem FF10: 50 00
+  step
+  expect PC=5000 S=7FFD
+  expect mem 7FFE: 40 02
+end
+
+test vcs_not_taken
+  reg PC=4000 S=7FFF
+  mem 4000: C3 10
+  mem FF10: 50 00
+  step
+  expect PC=4002
+end
+
+test vcr_taken
+  reg PC=4000 S=7FFF
+  mem 4000: C1 10
+  mem FF10: 50 00
+  step
+  expect PC=5000 S=7FFD
+  expect mem 7FFE: 40 02
+end
+
+test vcr_not_taken
+  reg PC=4000 S=7FFF T.C=1
+  mem 4000: C1 10
+  mem FF10: 50 00
+  step
+  expect PC=4002
+end
+
+test vhs_taken
+  reg PC=4000 S=7FFF T.H=1
+  mem 4000: C7 10
+  mem FF10: 50 00
+  step
+  expect PC=5000 S=7FFD
+  expect mem 7FFE: 40 02
+end
+
+test vhs_not_taken
+  reg PC=4000 S=7FFF
+  mem 4000: C7 10
+  mem FF10: 50 00
+  step
+  expect PC=4002
+end
+
+test vhr_taken
+  reg PC=4000 S=7FFF
+  mem 4000: C5 10
+  mem FF10: 50 00
+  step
+  expect PC=5000 S=7FFD
+  expect mem 7FFE: 40 02
+end
+
+test vhr_not_taken
+  reg PC=4000 S=7FFF T.H=1
+  mem 4000: C5 10
+  mem FF10: 50 00
+  step
+  expect PC=4002
+end
+
+test vzs_not_taken
+  reg PC=4000 S=7FFF
+  mem 4000: CB 10
+  mem FF10: 50 00
+  step
+  expect PC=4002
+end
+
+test vzr_taken
+  reg PC=4000 S=7FFF
+  mem 4000: C9 10
+  mem FF10: 50 00
+  step
+  expect PC=5000 S=7FFD
+  expect mem 7FFE: 40 02
+end
+
+test vvs_taken
+  reg PC=4000 S=7FFF T.V=1
+  mem 4000: CF 10
+  mem FF10: 50 00
+  step
+  expect PC=5000 S=7FFD
+  expect mem 7FFE: 40 02
+end
+
+test vvs_not_taken
+  reg PC=4000 S=7FFF
+  mem 4000: CF 10
+  mem FF10: 50 00
+  step
+  expect PC=4002
+end
+
+test vej_then_rtn_returns_to_next_instruction
+  reg PC=4000 S=7FFF
+  mem 4000: C0
+  mem FFC0: 50 00
+  mem 5000: 9A
+  step 2
+  expect PC=4001 S=7FFF
+  expect mem 7FFE: 40 01
+end
+
+# (S+1) -> PH, (S+2) -> PL, (S+3) -> T
+test rti_restores_pc_and_t
+  reg PC=4000 S=7FFC
+  mem 4000: 8A
+  mem 7FFD: 50 00 15
+  step
+  expect PC=5000 S=7FFF T=15
+end
+
+test rti_resets_flags_from_stack
+  reg PC=4000 S=7FFC T=1D
+  mem 4000: 8A
+  mem 7FFD: 50 00 00
+  step
+  expect PC=5000 S=7FFF T=00
+end
+
+test psh_y_pushes_low_then_high
+  reg PC=4000 Y=1234 S=7FFF
+  mem 4000: FD 98
+  step
+  expect S=7FFD PC=4002
+  expect mem 7FFE: 12 34
+end
+
+test psh_u_pushes_low_then_high
+  reg PC=4000 U=1234 S=7FFF
+  mem 4000: FD A8
+  step
+  expect S=7FFD PC=4002
+  expect mem 7FFE: 12 34
+end
+
+# (S+1) -> RH, (S+2) -> RL. No flag changes.
+test pop_x
+  reg PC=4000 S=7FFD
+  mem 4000: FD 0A
+  mem 7FFE: 12 34
+  step
+  expect X=1234 S=7FFF PC=4002
+end
+
+test pop_y
+  reg PC=4000 S=7FFD
+  mem 4000: FD 1A
+  mem 7FFE: 12 34
+  step
+  expect Y=1234 S=7FFF PC=4002
+end
+
+test pop_u
+  reg PC=4000 S=7FFD
+  mem 4000: FD 2A
+  mem 7FFE: 12 34
+  step
+  expect U=1234 S=7FFF PC=4002
+end
+
+test pop_x_zero_changes_no_flag
+  reg PC=4000 X=1234 S=7FFD
+  mem 4000: FD 0A
+  step
+  expect X=0000 S=7FFF PC=4002
+end
+
+# RL + A -> RL, RH + C -> RH. No carry here, so the result does not depend
+# on the flag question below.
+test adr_x
+  reg PC=4000 A=20 X=1210
+  mem 4000: FD CA
+  step
+  expect X=1230 PC=4002
+end
+
+test adr_y
+  reg PC=4000 A=20 Y=1210
+  mem 4000: FD DA
+  step
+  expect Y=1230 PC=4002
+end
+
+test adr_u
+  reg PC=4000 A=20 U=1210
+  mem 4000: FD EA
+  step
+  expect U=1230 PC=4002
+end
+
+# F0 + 20 = 110: the carry goes to XH.
+# The transcription of the manual is not consistent for the flags of ADR:
+# the header says "C, H, Z and V may change", the operation says "Flags not
+# impacted". The model keeps the flags, and this case records that choice.
+test adr_x_carry_goes_to_xh
+  reg PC=4000 A=20 X=12F0
+  mem 4000: FD CA
+  step
+  expect X=1310 PC=4002
+end

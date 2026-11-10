@@ -1,0 +1,210 @@
+# JMP, BCH, the conditional branches and LOP.
+# The displacement is added to (+i) or subtracted from (-i) the address of
+# the next instruction. No flag changes.
+# Reference: doc/07_Jump_instructions.md
+# branch.lht has the BCS and BCR cases.
+
+test jmp
+  reg PC=4000 T=1D
+  mem 4000: BA 50 00
+  step
+  expect PC=5000
+end
+
+test bch_forward
+  reg PC=4000
+  mem 4000: 8E 10
+  step
+  expect PC=4012
+end
+
+test bch_backward
+  reg PC=4000
+  mem 4000: 9E 10
+  step
+  expect PC=3FF2
+end
+
+test bch_forward_ff
+  reg PC=4000
+  mem 4000: 8E FF
+  step
+  expect PC=4101
+end
+
+test bch_backward_ff
+  reg PC=4000
+  mem 4000: 9E FF
+  step
+  expect PC=3F03
+end
+
+test bcr_forward_taken
+  reg PC=4000
+  mem 4000: 81 10
+  step
+  expect PC=4012
+end
+
+test bcr_not_taken
+  reg PC=4000 T.C=1
+  mem 4000: 81 10
+  step
+  expect PC=4002
+end
+
+test bhs_forward_taken
+  reg PC=4000 T.H=1
+  mem 4000: 87 10
+  step
+  expect PC=4012
+end
+
+test bhs_backward_taken
+  reg PC=4000 T.H=1
+  mem 4000: 97 10
+  step
+  expect PC=3FF2
+end
+
+test bhs_not_taken
+  reg PC=4000 T.C=1 T.Z=1 T.V=1
+  mem 4000: 87 10
+  step
+  expect PC=4002
+end
+
+test bhr_forward_taken
+  reg PC=4000 T.C=1 T.Z=1 T.V=1
+  mem 4000: 85 10
+  step
+  expect PC=4012
+end
+
+test bhr_backward_taken
+  reg PC=4000
+  mem 4000: 95 10
+  step
+  expect PC=3FF2
+end
+
+test bhr_not_taken
+  reg PC=4000 T.H=1
+  mem 4000: 85 10
+  step
+  expect PC=4002
+end
+
+test bzs_forward_taken
+  reg PC=4000 T.Z=1
+  mem 4000: 8B 10
+  step
+  expect PC=4012
+end
+
+test bzs_backward_taken
+  reg PC=4000 T.Z=1
+  mem 4000: 9B 10
+  step
+  expect PC=3FF2
+end
+
+test bzs_not_taken
+  reg PC=4000 T.C=1 T.H=1 T.V=1
+  mem 4000: 8B 10
+  step
+  expect PC=4002
+end
+
+test bzr_forward_taken
+  reg PC=4000 T.C=1 T.H=1 T.V=1
+  mem 4000: 89 10
+  step
+  expect PC=4012
+end
+
+test bzr_backward_taken
+  reg PC=4000
+  mem 4000: 99 10
+  step
+  expect PC=3FF2
+end
+
+test bzr_not_taken
+  reg PC=4000 T.Z=1
+  mem 4000: 89 10
+  step
+  expect PC=4002
+end
+
+test bvs_forward_taken
+  reg PC=4000 T.V=1
+  mem 4000: 8F 10
+  step
+  expect PC=4012
+end
+
+test bvs_backward_taken
+  reg PC=4000 T.V=1
+  mem 4000: 9F 10
+  step
+  expect PC=3FF2
+end
+
+test bvs_not_taken
+  reg PC=4000 T.C=1 T.H=1 T.Z=1
+  mem 4000: 8F 10
+  step
+  expect PC=4002
+end
+
+test bvr_forward_taken
+  reg PC=4000 T.C=1 T.H=1 T.Z=1
+  mem 4000: 8D 10
+  step
+  expect PC=4012
+end
+
+test bvr_backward_taken
+  reg PC=4000
+  mem 4000: 9D 10
+  step
+  expect PC=3FF2
+end
+
+test bvr_not_taken
+  reg PC=4000 T.V=1
+  mem 4000: 8D 10
+  step
+  expect PC=4002
+end
+
+# UL - 1 -> UL. No borrow: P - i -> P.
+test lop_no_borrow_branches_backward
+  reg PC=4000 U=1202
+  mem 4000: 88 10
+  step
+  expect U=1201 PC=3FF2
+end
+
+test lop_ul_01_still_branches
+  reg PC=4000 U=1201
+  mem 4000: 88 10
+  step
+  expect U=1200 PC=3FF2
+end
+
+# 00 - 1 gives a borrow: the program continues. UH does not change.
+test lop_borrow_continues
+  reg PC=4000 U=1200
+  mem 4000: 88 10
+  step
+  expect U=12FF PC=4002
+end
+
+test lop_changes_no_flag
+  reg PC=4000 U=1201 T=1D
+  mem 4000: 88 10
+  step
+  expect U=1200 PC=3FF2
+end

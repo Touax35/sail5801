@@ -1,115 +1,119 @@
-# SBC: Subtract with Carry (borrow)
-# Note: C flag acts as inverse borrow; if C=1 there's NO borrow
+# SBC and SBI: A - [operand] - nC -> A, done as A + n[operand] + C -> A.
+# C=1 after the instruction means "no borrow".
+# Reference: doc/01_Add_subtract_and_logical_instructions.md
 
-# SBC (X): Subtract from A with borrow
-test sbc_x_no_borrow
-  reg PC=4000 A=50 X=5000 T=0
-  mem 4000: 61 00
+# 50 + CF + 1 = 120
+test sbc_xl_without_borrow
+  reg PC=4000 A=50 X=0030 T.C=1
+  mem 4000: 00
+  step
+  expect A=20 T.H=1 PC=4001
+end
+
+# 50 + CF + 0 = 11F: C=0 before the instruction takes 1 more
+test sbc_xl_borrow_in
+  reg PC=4000 A=50 X=0030
+  mem 4000: 00
+  step
+  expect A=1F T.C=1 PC=4001
+end
+
+# 30 + AF + 1 = E0: no carry out, thus a borrow
+test sbc_xl_borrow_out_resets_c
+  reg PC=4000 A=30 X=0050 T.C=1
+  mem 4000: 00
+  step
+  expect A=E0 T.C=0 T.H=1 PC=4001
+end
+
+test sbc_xl_equal_sets_z
+  reg PC=4000 A=42 X=0042 T.C=1
+  mem 4000: 00
+  step
+  expect A=00 T.Z=1 T.H=1 PC=4001
+end
+
+# -128 - 1 = +127: signed overflow
+test sbc_xl_signed_overflow_sets_v
+  reg PC=4000 A=80 X=0001 T.C=1
+  mem 4000: 00
+  step
+  expect A=7F T.V=1 PC=4001
+end
+
+test sbc_xh
+  reg PC=4000 A=50 X=3000 T.C=1
+  mem 4000: 80
+  step
+  expect A=20 T.H=1 PC=4001
+end
+
+test sbc_yl
+  reg PC=4000 A=50 Y=0030 T.C=1
+  mem 4000: 10
+  step
+  expect A=20 T.H=1 PC=4001
+end
+
+test sbc_uh
+  reg PC=4000 A=50 U=3000 T.C=1
+  mem 4000: A0
+  step
+  expect A=20 T.H=1 PC=4001
+end
+
+test sbc_x_indirect
+  reg PC=4000 A=50 X=5000 T.C=1
+  mem 4000: 01
   mem 5000: 30
   step
-  expect PC=4002 A=20 T.C=0 T.Z=0
+  expect A=20 T.H=1 PC=4001
 end
 
-# SBC (X): Subtraction produces zero
-test sbc_x_sets_z
-  reg PC=4000 A=42 X=5000 T=0
-  mem 4000: 61 00
-  mem 5000: 42
-  step
-  expect PC=4002 A=00 T.Z=1 T.C=0
-end
-
-# SBC (X): Borrow needed (A < operand)
-test sbc_x_with_borrow
-  reg PC=4000 A=30 X=5000 T=0
-  mem 4000: 61 00
-  mem 5000: 50
-  step
-  expect PC=4002 A=E0 T.C=1 T.Z=0
-end
-
-# SBC (X): With carry-in (no borrow from flags)
-test sbc_x_carry_in_zero
-  reg PC=4000 A=50 X=5000 T=0
-  mem 4000: 61 00
+test sbc_y_indirect
+  reg PC=4000 A=50 Y=5000 T.C=1
+  mem 4000: 11
   mem 5000: 30
   step
-  expect PC=4002 A=20 T.C=0
+  expect A=20 T.H=1 PC=4001
 end
 
-# SBC RL (X low byte)
-test sbc_rl_basic
-  reg PC=4000 A=50 X=3042 T=0
-  mem 4000: 65 00
+test sbc_x_indirect_me1
+  reg PC=4000 A=50 X=5000 T.C=1
+  mem 4000: FD 01
+  mem 5000: FF
+  mem1 5000: 30
   step
-  expect PC=4002 A=0E T.C=0
+  expect A=20 T.H=1 PC=4002
 end
 
-# SBC RH (X high byte)
-test sbc_rh_basic
-  reg PC=4000 A=50 X=3042 T=0
-  mem 4000: 65 01
+test sbc_absolute
+  reg PC=4000 A=50 T.C=1
+  mem 4000: A1 50 00
+  mem 5000: 30
   step
-  expect PC=4002 A=1D T.C=0
+  expect A=20 T.H=1 PC=4003
 end
 
-# SBC #i: Subtract immediate
-test sbc_immediate
-  reg PC=4000 A=50 T=0
-  mem 4000: 71 30
+test sbc_absolute_me1
+  reg PC=4000 A=50 T.C=1
+  mem 4000: FD A1 50 00
+  mem 5000: FF
+  mem1 5000: 30
   step
-  expect PC=4002 A=20 T.C=0 T.Z=0
+  expect A=20 T.H=1 PC=4004
 end
 
-# SBC #i: Immediate borrow
-test sbc_immediate_borrow
-  reg PC=4000 A=20 T=0
-  mem 4000: 71 50
+test sbi_a
+  reg PC=4000 A=50 T.C=1
+  mem 4000: B1 30
   step
-  expect PC=4002 A=D0 T.C=1 T.Z=0
+  expect A=20 T.H=1 PC=4002
 end
 
-# SBC (ab): Subtract from absolute address result
-test sbc_ab_result
+test sbi_a_borrow_in
   reg PC=4000 A=50
-  mem 4000: 65 01 50 00 50 00
-  mem 5000: 30
+  mem 4000: B1 30
   step
-  expect PC=4006 A=20 mem 5000: 20
-end
-
-# SBC (R): Subtract from register indirect
-test sbc_r_indirect
-  reg PC=4000 A=50 X=6000 T=0
-  mem 4000: 65 02
-  mem 6000: 30
-  step
-  expect PC=4002 A=20 T.C=0
-end
-
-# Half-carry flag for SBC
-test sbc_half_carry
-  reg PC=4000 A=10 X=5000 T=0
-  mem 4000: 61 00
-  mem 5000: 01
-  step
-  expect PC=4002 A=0F
-end
-
-# V flag: signed overflow when subtracting opposite signs
-test sbc_v_overflow
-  reg PC=4000 A=80 X=5000 T=0
-  mem 4000: 61 00
-  mem 5000: 01
-  step
-  expect PC=4002 A=7F T.V=1
-end
-
-# SBI: Subtract Immediate from memory
-test sbi_basic
-  reg PC=4000
-  mem 4000: 70 70 00 30
-  mem 7000: 50
-  step
-  expect PC=4004 mem 7000: 20
+  expect A=1F T.C=1 PC=4002
 end
