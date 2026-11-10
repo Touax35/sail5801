@@ -1,0 +1,123 @@
+# Compare instructions: CPA, CPI, BIT, BII, CIN
+# These perform subtraction but don't change A, only set flags
+
+# CPA (X): Compare A with memory at (X)
+test cpa_x_equal
+  reg PC=4000 A=42 X=5000 T=0
+  mem 4000: 60 00
+  mem 5000: 42
+  step
+  expect PC=4002 A=42 T.Z=1
+end
+
+# CPA (X): A > memory
+test cpa_x_greater
+  reg PC=4000 A=50 X=5000 T=0
+  mem 4000: 60 00
+  mem 5000: 42
+  step
+  expect PC=4002 A=50 T.Z=0 T.C=0
+end
+
+# CPA (X): A < memory (borrow sets C)
+test cpa_x_less
+  reg PC=4000 A=42 X=5000 T=0
+  mem 4000: 60 00
+  mem 5000: 50
+  step
+  expect PC=4002 A=42 T.Z=0 T.C=1
+end
+
+# CPI A,#i: Compare A with immediate
+test cpi_equal
+  reg PC=4000 A=42 T=0
+  mem 4000: 31 42
+  step
+  expect PC=4002 A=42 T.Z=1
+end
+
+# CPI A,#i: A greater than immediate
+test cpi_greater
+  reg PC=4000 A=50 T=0
+  mem 4000: 31 42
+  step
+  expect PC=4002 A=50 T.Z=0 T.C=0
+end
+
+# CPI A,#i: A less than immediate
+test cpi_less
+  reg PC=4000 A=42 T=0
+  mem 4000: 31 50
+  step
+  expect PC=4002 A=42 T.Z=0 T.C=1
+end
+
+# BIT (X): Test bits in memory, A unchanged
+test bit_x_basic
+  reg PC=4000 A=42 X=5000 T=0
+  mem 4000: 6C 00
+  mem 5000: 42
+  step
+  expect PC=4002 A=42 T.Z=0
+end
+
+# BIT (X): All bits match, Z set
+test bit_x_sets_z
+  reg PC=4000 A=FF X=5000 T=0
+  mem 4000: 6C 00
+  mem 5000: 00
+  step
+  expect PC=4002 A=FF T.Z=1
+end
+
+# BII #i: Test bits immediate
+test bii_basic
+  reg PC=4000 A=AA T=0
+  mem 4000: 3E 55
+  step
+  expect PC=4002 A=AA T.Z=1
+end
+
+# BII #i: Some bits don't match
+test bii_sets_z
+  reg PC=4000 A=00 T=0
+  mem 4000: 3E FF
+  step
+  expect PC=4002 A=00 T.Z=1
+end
+
+# CIN (X): Compare and Increment X
+test cin_x_equal
+  reg PC=4000 A=42 X=5000 T=0
+  mem 4000: 61 00
+  mem 5000: 42
+  step
+  expect PC=4002 A=42 X=5001 T.Z=1
+end
+
+# CIN (X): X increments after compare
+test cin_x_increments
+  reg PC=4000 A=42 X=FFFF T=0
+  mem 4000: 61 00
+  mem FFFF: 99
+  step
+  expect PC=4002 A=42 X=0000 T.Z=0 T.C=1
+end
+
+# CIN (X): With less than comparison
+test cin_x_less
+  reg PC=4000 A=30 X=7000 T=0
+  mem 4000: 61 00
+  mem 7000: 50
+  step
+  expect PC=4002 A=30 X=7001 T.Z=0 T.C=1
+end
+
+# CIN (X): With greater than comparison
+test cin_x_greater
+  reg PC=4000 A=60 X=8000 T=0
+  mem 4000: 61 00
+  mem 8000: 40
+  step
+  expect PC=4002 A=60 X=8001 T.Z=0 T.C=0
+end

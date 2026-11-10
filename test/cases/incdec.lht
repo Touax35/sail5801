@@ -1,0 +1,137 @@
+# Increment and Decrement instructions
+
+# INC A: Increment accumulator
+test inc_a_normal
+  reg PC=4000 A=42
+  mem 4000: 40
+  step
+  expect PC=4001 A=43
+end
+
+# INC A: sets Z when result is 00
+test inc_a_wraps_to_zero
+  reg PC=4000 A=FF T=0
+  mem 4000: 40
+  step
+  expect PC=4001 A=00 T.Z=1
+end
+
+# INC A: clears Z when result is non-zero
+test inc_a_clears_z
+  reg PC=4000 A=42 T=4
+  mem 4000: 40
+  step
+  expect PC=4001 A=43 T.Z=0
+end
+
+# DEC A: Decrement accumulator
+test dec_a_normal
+  reg PC=4000 A=42
+  mem 4000: 41
+  step
+  expect PC=4001 A=41
+end
+
+# DEC A: wraps from 00 to FF
+test dec_a_wraps_from_zero
+  reg PC=4000 A=00 T=0
+  mem 4000: 41
+  step
+  expect PC=4001 A=FF T.Z=1
+end
+
+# INC RL (X low byte)
+test inc_rl_normal
+  reg PC=4000 X=1234
+  mem 4000: 04 00
+  step
+  expect PC=4002 X=1235
+end
+
+# INC RH (X high byte)
+test inc_rh_normal
+  reg PC=4000 X=1234
+  mem 4000: 04 01
+  step
+  expect PC=4002 X=1334
+end
+
+# DEC RL (X low byte)
+test dec_rl_normal
+  reg PC=4000 X=1234
+  mem 4000: 05 00
+  step
+  expect PC=4002 X=1233
+end
+
+# DEC RH (X high byte)
+test dec_rh_normal
+  reg PC=4000 X=1234
+  mem 4000: 05 01
+  step
+  expect PC=4002 X=1134
+end
+
+# INC Y (16-bit register)
+test inc_y_16bit
+  reg PC=4000 Y=1234
+  mem 4000: 08
+  step
+  expect PC=4001 Y=1235
+end
+
+# DEC Y (16-bit register)
+test dec_y_16bit
+  reg PC=4000 Y=1234
+  mem 4000: 09
+  step
+  expect PC=4001 Y=1233
+end
+
+# INC U (16-bit register)
+test inc_u_16bit
+  reg PC=4000 U=5678
+  mem 4000: 0A
+  step
+  expect PC=4001 U=5679
+end
+
+# DEC U (16-bit register)
+test dec_u_16bit
+  reg PC=4000 U=5678
+  mem 4000: 0B
+  step
+  expect PC=4001 U=5677
+end
+
+# INC V (16-bit register)
+test inc_v_16bit
+  reg PC=4000 V=ABCD
+  mem 4000: 0C
+  step
+  expect PC=4001 V=ABCE
+end
+
+# DEC V (16-bit register)
+test dec_v_16bit
+  reg PC=4000 V=ABCD
+  mem 4000: 0D
+  step
+  expect PC=4001 V=ABCC
+end
+
+# 16-bit overflow: wrap from FFFF to 0000
+test inc_v_wraps_16bit
+  reg PC=4000 V=FFFF T=0
+  mem 4000: 0C
+  step
+  expect PC=4001 V=0000 T.Z=0
+end
+
+# 16-bit underflow: wrap from 0000 to FFFF
+test dec_v_wraps_16bit
+  reg PC=4000 V=0000 T=0
+  mem 4000: 0D
+  step
+  expect PC=4001 V=FFFF T.Z=0
+end
