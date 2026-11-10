@@ -102,3 +102,23 @@ void lh5801_set_regs(const struct lh5801_regs *r)
   zcpu.zPV = r->pv & 1;
   zcpu.zDISP = r->disp & 1;
 }
+
+/* Accessor functions to insulate callers from Sail-generated names */
+
+uint16_t lh5801_get_pc(void) { return (uint16_t)zcpu.zPC; }
+void lh5801_set_pc(uint16_t pc) { zcpu.zPC = pc; }
+
+uint16_t lh5801_get_sp(void) { return (uint16_t)zcpu.zS; }
+void lh5801_set_sp(uint16_t sp) { zcpu.zS = sp; }
+
+uint8_t lh5801_get_a(void) { return (uint8_t)zcpu.zA; }
+void lh5801_set_a(uint8_t a) { zcpu.zA = a; }
+
+uint8_t lh5801_get_t(void) { return (uint8_t)zcpu.zT.zbits; }
+void lh5801_set_t(uint8_t t) { zcpu.zT.zbits = t; }
+
+uint16_t lh5801_get_tm(void) { return (uint16_t)(zcpu.zTM & 0x1ff); }
+void lh5801_set_tm(uint16_t tm) { zcpu.zTM = tm & 0x1ff; }
+
+uint8_t lh5801_get_ir(void) { return (uint8_t)(zcpu.zIR & 0x0f); }
+void lh5801_set_ir(uint8_t ir) { zcpu.zIR = ir & 0x0f; }

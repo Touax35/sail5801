@@ -33,6 +33,20 @@ int lh5801_step(void);
 void lh5801_get_regs(struct lh5801_regs *r);
 void lh5801_set_regs(const struct lh5801_regs *r);
 
+/* Accessor functions to protect against Sail refactors */
+uint16_t lh5801_get_pc(void);
+void lh5801_set_pc(uint16_t pc);
+uint16_t lh5801_get_sp(void);
+void lh5801_set_sp(uint16_t sp);
+uint8_t lh5801_get_a(void);
+void lh5801_set_a(uint8_t a);
+uint8_t lh5801_get_t(void);
+void lh5801_set_t(uint8_t t);
+uint16_t lh5801_get_tm(void);
+void lh5801_set_tm(uint16_t tm);
+uint8_t lh5801_get_ir(void);
+void lh5801_set_ir(uint8_t ir);
+
 #ifdef __cplusplus
 }
 #endif
