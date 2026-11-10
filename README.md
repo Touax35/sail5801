@@ -1,46 +1,49 @@
-/*
-SPDX-License-Identifier: GPL-3.0-or-later
+# sail-lh5801: LH5801 CPU Model in Sail
 
-Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
-*/
+![Test](https://github.com/lionel-/CCLH5801/actions/workflows/test.yml/badge.svg)
 
-2026-04-17: lionel@tchernatins.ky
+SPDX-License-Identifier: GPL-3.0-or-later  
+Copyright (C) 2026 Lionel Tchernatinsky
 
-Prerequisites:
-sail
-    opam install sail
-gmp
-    brew install gmp
-sdl3
-    brew install sdl3
+## Prerequisites
 
-Usage:
-    * emulator
-    make clean ; make # simulator/emulator (a little slower than the real one)
+- **Sail**: `opam install sail`
+- **GMP**: `brew install gmp` (or `apt-get install libgmp-dev` on Linux)
+- **SDL3**: `brew install SDL3` (or `apt-get install libsdl3-dev` on Linux)
 
-    * ISA (also see ISA/README.md)
-    ( make clean ; make list ) | grep '^...,' | sort > lh5801.csv
+## Usage
 
-Key mapping:
-    SDLK_F1          PC1500_F1
-    SDLK_F2          PC1500_F2
-    SDLK_F3          PC1500_F3
-    SDLK_F4          PC1500_F4
-    SDLK_F5          PC1500_F5
-    SDLK_F6          PC1500_F6
-    SDLK_UP          PC1500_UP
-    SDLK_DOWN        PC1500_DOWN
-    SDLK_LEFT        PC1500_LEFT
-    SDLK_RIGHT       PC1500_RIGHT
-    SDLK_RETURN      PC1500_ENTER
-    SDLK_CAPSLOCK    PC1500_SML         // SML CAPSLOCK
-    SDLK_BACKSPACE   PC1500_CL          // CL BACKSPACE
-    SDLK_TAB         PC1500_MODE        // MODE TAB
-    SDLK_ESCAPE      PC1500_OFF         // OFF ESCAPE
-    SDLK_LCTRL       PC1500_DEF         // DEF Left_Control
-    SDLK_LGUI        PC1500_RCL         // RCL Left_Command/Windows
-    SDLK_LALT        PC1500_SHIFT       // SHIFT Left_Alt/Option
-    SDLK_CARET       PC1500_UPDOWN      // UPDOWN ^
+**Emulator:**
+```bash
+make clean && make && make run
+```
 
-Reference:
-    https://github.com/matsumo/PockEmul.git
+**ISA listing** (see [ISA/README.md](ISA/README.md)):
+```bash
+make clean && make list | grep '^...,' | sort > lh5801.csv
+```
+
+**Tests:**
+```bash
+make test
+```
+
+| Key | PC-1500 Key |
+|---|---|
+| F1–F6 | F1–F6 |
+| ↑ ↓ ← → | CURSOR |
+| Return | ENTER |
+| Caps Lock | SML |
+| Backspace | CL |
+| Tab | MODE |
+| Escape | OFF |
+| Left Ctrl | DEF |
+| Left Cmd/Windows | RCL |
+| Left Alt/Option | SHIFT |
+| Caret (^) | UPDOWN |
+
+## Reference
+
+- [PockEmul](https://github.com/matsumo/PockEmul) — PC-1500 emulator
+- [Test documentation](test/README.md)
+- [Improvement plan and quality evaluation](../docs/project/issues.md)
