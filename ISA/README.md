@@ -23,7 +23,7 @@ sbc,i,B1 i     <=> SBI,A i
 xor,i,BD i     <=> EAI,i
 ```
 
-The manual names the exclusive OR `EOR`. The tables contain `XOR` for the same opcodes.
+The tables contain `XOR` for the same opcodes.
 
 ## Check and regenerate
 

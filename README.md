@@ -57,7 +57,7 @@ make help
 
 - `HLT` and `OFF` run as `NOP`. The halt state and the BF flip-flop are not in the model.
 - The timer does not count, and only the timer interrupt request is served.
-- The disassembler prints `XOR` where the manual prints `EOR`.
+- The manual calls this instruction `EOR` (exclusive OR). The disassembler uses the manual name.
 
 `test/TESTPLAN.md` lists what the tests do not verify.
 

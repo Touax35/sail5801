@@ -107,7 +107,7 @@ mapping test_s : test_e <-> string = {
   CH <-> "CH",
 }
 // enum op_e = INCREMENT | DECREMENT
-enum op_e = ADC |  SBC | DCA |  DCS |  INC |  DEC | LIN | LDE | SIN | SDE | AND | ORA | XOR | ANI | ORI | EAI
+enum op_e = ADC |  SBC | DCA |  DCS |  INC |  DEC | LIN | LDE | SIN | SDE | AND | ORA | EOR | ANI | ORI | EAI
 mapping op_s : op_e <-> string = {
   ADC <-> "ADC",
   SBC <-> "SBC",
@@ -121,7 +121,7 @@ mapping op_s : op_e <-> string = {
   SDE <-> "SDE",
   AND <-> "AND",
   ORA <-> "ORA",
-  XOR <-> "XOR",
+  EOR <-> "EOR",
   ANI <-> "ANI",
   ORI <-> "ORI",
   EAI <-> "EAI",

@@ -534,17 +534,17 @@ function clause decode_FD 0b00 @ reg : bits(2) @ 0b1011 = Some(AND_OR_XOR(ME1, O
 function clause decode_FD 0b1010 @ 0b1011 = Some(AND_OR_XOR(ME1, ORA, ABSOLUTE, 0b00))
 function clause decode 0b1011 @ 0b1011 = Some(AND_OR_XOR(ME0, ORA, IMMEDIATE, 0b00))
 
-function clause decode 0b00 @ reg : bits(2) @ 0b1101 = Some(AND_OR_XOR(ME0, XOR, INDIRECT, reg))
-function clause decode 0b1010 @ 0b1101 = Some(AND_OR_XOR(ME0, XOR, ABSOLUTE, 0b00))
-function clause decode_FD 0b00 @ reg : bits(2) @ 0b1101 = Some(AND_OR_XOR(ME1, XOR, INDIRECT, reg))
-function clause decode_FD 0b1010 @ 0b1101 = Some(AND_OR_XOR(ME1, XOR, ABSOLUTE, 0b00))
-function clause decode 0b1011 @ 0b1101 = Some(AND_OR_XOR(ME0, XOR, IMMEDIATE, 0b00))
+function clause decode 0b00 @ reg : bits(2) @ 0b1101 = Some(AND_OR_XOR(ME0, EOR, INDIRECT, reg))
+function clause decode 0b1010 @ 0b1101 = Some(AND_OR_XOR(ME0, EOR, ABSOLUTE, 0b00))
+function clause decode_FD 0b00 @ reg : bits(2) @ 0b1101 = Some(AND_OR_XOR(ME1, EOR, INDIRECT, reg))
+function clause decode_FD 0b1010 @ 0b1101 = Some(AND_OR_XOR(ME1, EOR, ABSOLUTE, 0b00))
+function clause decode 0b1011 @ 0b1101 = Some(AND_OR_XOR(ME0, EOR, IMMEDIATE, 0b00))
 function clause execute(AND_OR_XOR(me, and_or_xor, mode, reg)) = {
     let ope : bits(8) = operand_read(me, mode, reg);
     match and_or_xor {
         AND => {cpu.A = and_vec(cpu.A, ope); },
         ORA => {cpu.A = or_vec(cpu.A, ope); },
-        XOR => {cpu.A = xor_vec(cpu.A, ope); },
+        EOR => {cpu.A = xor_vec(cpu.A, ope); },
     };
     check_Z(cpu.A);
     cpu.PC = cpu.PC + 1;
@@ -557,13 +557,13 @@ function clause asm(AND_OR_XOR(me, and_or_xor, mode, reg)) = {
                 match and_or_xor {
                     AND => asm_mnemonic("and"),
                     ORA => asm_mnemonic("ora"),
-                    XOR => asm_mnemonic("xor"),
+                    EOR => asm_mnemonic("xor"),
                 };
             } else {
                 match and_or_xor {
                     AND => { asm_mnemonic("ANI"); asm_register_aux(Areg); },
                     ORA => { asm_mnemonic("ORI"); asm_register_aux(Areg); },
-                    XOR => { asm_mnemonic("EAI"); }, // no reference to A register
+                    EOR => { asm_mnemonic("EAI"); }, // no reference to A register
                 };
             };
             asm_immediate(1);

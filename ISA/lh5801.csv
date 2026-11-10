@@ -1,25 +1,25 @@
-ADC,(ab),A3 a b
-ADC,(U),23
-ADC,(X),03
-ADC,(Y),13
-ADC,#(ab),FD A3 a b
 ADC,#(U),FD 23
 ADC,#(X),FD 03
 ADC,#(Y),FD 13
+ADC,#(ab),FD A3 a b
+ADC,(U),23
+ADC,(X),03
+ADC,(Y),13
+ADC,(ab),A3 a b
 ADC,UH,A2
 ADC,UL,22
 ADC,XH,82
 ADC,XL,02
 ADC,YH,92
 ADC,YL,12
-ADI,(ab) i,EF a b i
-ADI,(U) i,6F i
-ADI,(X) i,4F i
-ADI,(Y) i,5F i
-ADI,#(ab) i,FD EF a b i
 ADI,#(U) i,FD 6F i
 ADI,#(X) i,FD 4F i
 ADI,#(Y) i,FD 5F i
+ADI,#(ab) i,FD EF a b i
+ADI,(U) i,6F i
+ADI,(X) i,4F i
+ADI,(Y) i,5F i
+ADI,(ab) i,EF a b i
 ADI,A i,B3 i
 ADR,U,FD EA
 ADR,X,FD CA
@@ -27,70 +27,70 @@ ADR,Y,FD DA
 AEX,,F1
 AM0,,FD CE
 AM1,,FD DE
-AND,(ab),A9 a b
-AND,(U),29
-AND,(X),09
-AND,(Y),19
-AND,#(ab),FD A9 a b
 AND,#(U),FD 29
 AND,#(X),FD 09
 AND,#(Y),FD 19
-ANI,(ab) i,E9 a b i
-ANI,(U) i,69 i
-ANI,(X) i,49 i
-ANI,(Y) i,59 i
-ANI,#(ab) i,FD E9 a b i
+AND,#(ab),FD A9 a b
+AND,(U),29
+AND,(X),09
+AND,(Y),19
+AND,(ab),A9 a b
 ANI,#(U) i,FD 69 i
 ANI,#(X) i,FD 49 i
 ANI,#(Y) i,FD 59 i
+ANI,#(ab) i,FD E9 a b i
+ANI,(U) i,69 i
+ANI,(X) i,49 i
+ANI,(Y) i,59 i
+ANI,(ab) i,E9 a b i
 ANI,A i,B9 i
 ATP,,FD CC
 ATT,,FD EC
-BCH,-i,9E i
 BCH,+i,8E i
-BCR,-i,91 i
+BCH,-i,9E i
 BCR,+i,81 i
-BCS,-i,93 i
+BCR,-i,91 i
 BCS,+i,83 i
-BHR,-i,95 i
+BCS,-i,93 i
 BHR,+i,85 i
-BHS,-i,97 i
+BHR,-i,95 i
 BHS,+i,87 i
-BII,(ab) i,ED a b i
-BII,(U) i,6D i
-BII,(X) i,4D i
-BII,(Y) i,5D i
-BII,#(ab) i,FD ED a b i
+BHS,-i,97 i
 BII,#(U) i,FD 6D i
 BII,#(X) i,FD 4D i
 BII,#(Y) i,FD 5D i
+BII,#(ab) i,FD ED a b i
+BII,(U) i,6D i
+BII,(X) i,4D i
+BII,(Y) i,5D i
+BII,(ab) i,ED a b i
 BII,A i,BF i
-BIT,(ab),AF a b
-BIT,(U),2F
-BIT,(X),0F
-BIT,(Y),1F
-BIT,#(ab),FD AF a b
 BIT,#(U),FD 2F
 BIT,#(X),FD 0F
 BIT,#(Y),FD 1F
-BVR,-i,9D i
+BIT,#(ab),FD AF a b
+BIT,(U),2F
+BIT,(X),0F
+BIT,(Y),1F
+BIT,(ab),AF a b
 BVR,+i,8D i
-BVS,-i,9F i
+BVR,-i,9D i
 BVS,+i,8F i
-BZR,-i,99 i
+BVS,-i,9F i
 BZR,+i,89 i
-BZS,-i,9B i
+BZR,-i,99 i
 BZS,+i,8B i
+BZS,-i,9B i
 CDV,,FD 8E
 CIN,,F7
-CPA,(ab),A7 a b
-CPA,(U),27
-CPA,(X),07
-CPA,(Y),17
-CPA,#(ab),FD A7 a b
 CPA,#(U),FD 27
 CPA,#(X),FD 07
 CPA,#(Y),FD 17
+CPA,#(ab),FD A7 a b
+CPA,(U),27
+CPA,(X),07
+CPA,(Y),17
+CPA,(ab),A7 a b
 CPA,UH,A6
 CPA,UL,26
 CPA,XH,86
@@ -104,18 +104,18 @@ CPI,XH i,4C i
 CPI,XL i,4E i
 CPI,YH i,5C i
 CPI,YL i,5E i
-DCA,(U),AC
-DCA,(X),8C
-DCA,(Y),9C
 DCA,#(U),FD AC
 DCA,#(X),FD 8C
 DCA,#(Y),FD 9C
-DCS,(U),2C
-DCS,(X),0C
-DCS,(Y),1C
+DCA,(U),AC
+DCA,(X),8C
+DCA,(Y),9C
 DCS,#(U),FD 2C
 DCS,#(X),FD 0C
 DCS,#(Y),FD 1C
+DCS,(U),2C
+DCS,(X),0C
+DCS,(Y),1C
 DEC,A,DF
 DEC,U,66
 DEC,UH,FD 62
@@ -126,11 +126,19 @@ DEC,XL,42
 DEC,Y,56
 DEC,YH,FD 52
 DEC,YL,52
-DRL,(X),D7
 DRL,#(X),FD D7
-DRR,(X),D3
+DRL,(X),D7
 DRR,#(X),FD D3
+DRR,(X),D3
 EAI,i,BD i
+EOR,#(U),FD 2D
+EOR,#(X),FD 0D
+EOR,#(Y),FD 1D
+EOR,#(ab),FD AD a b
+EOR,(U),2D
+EOR,(X),0D
+EOR,(Y),1D
+EOR,(ab),AD a b
 HLT,,FD B1
 INC,A,DD
 INC,U,64
@@ -346,14 +354,14 @@ INV,,FE
 INV,,FF
 ITA,,FD BA
 JMP,ab,BA a b
-LDA,(ab),A5 a b
-LDA,(U),25
-LDA,(X),05
-LDA,(Y),15
-LDA,#(ab),FD A5 a b
 LDA,#(U),FD 25
 LDA,#(X),FD 05
 LDA,#(Y),FD 15
+LDA,#(ab),FD A5 a b
+LDA,(U),25
+LDA,(X),05
+LDA,(Y),15
+LDA,(ab),A5 a b
 LDA,UH,A4
 LDA,UL,24
 LDA,XH,84
@@ -382,22 +390,22 @@ LIN,Y,55
 LOP,UL i,88 i
 NOP,,38
 OFF,,FD 4C
-ORA,(ab),AB a b
-ORA,(U),2B
-ORA,(X),0B
-ORA,(Y),1B
-ORA,#(ab),FD AB a b
 ORA,#(U),FD 2B
 ORA,#(X),FD 0B
 ORA,#(Y),FD 1B
-ORI,(ab) i,EB a b i
-ORI,(U) i,6B i
-ORI,(X) i,4B i
-ORI,(Y) i,5B i
-ORI,#(ab) i,FD EB a b i
+ORA,#(ab),FD AB a b
+ORA,(U),2B
+ORA,(X),0B
+ORA,(Y),1B
+ORA,(ab),AB a b
 ORI,#(U) i,FD 6B i
 ORI,#(X) i,FD 4B i
 ORI,#(Y) i,FD 5B i
+ORI,#(ab) i,FD EB a b i
+ORI,(U) i,6B i
+ORI,(X) i,4B i
+ORI,(Y) i,5B i
+ORI,(ab) i,EB a b i
 ORI,A i,BB i
 POP,A,FD 8A
 POP,U,FD 2A
@@ -416,14 +424,14 @@ RPU,,E3
 RPV,,B8
 RTI,,8A
 RTN,,9A
-SBC,(ab),A1 a b
-SBC,(U),21
-SBC,(X),01
-SBC,(Y),11
-SBC,#(ab),FD A1 a b
 SBC,#(U),FD 21
 SBC,#(X),FD 01
 SBC,#(Y),FD 11
+SBC,#(ab),FD A1 a b
+SBC,(U),21
+SBC,(X),01
+SBC,(Y),11
+SBC,(ab),A1 a b
 SBC,UH,A0
 SBC,UL,20
 SBC,XH,80
@@ -445,14 +453,14 @@ SIN,Y,51
 SJP,ab,BE a b
 SPU,,E1
 SPV,,A8
-STA,(ab),AE a b
-STA,(U),2E
-STA,(X),0E
-STA,(Y),1E
-STA,#(ab),FD AE a b
 STA,#(U),FD 2E
 STA,#(X),FD 0E
 STA,#(Y),FD 1E
+STA,#(ab),FD AE a b
+STA,(U),2E
+STA,(X),0E
+STA,(Y),1E
+STA,(ab),AE a b
 STA,UH,28
 STA,UL,2A
 STA,XH,08
@@ -502,11 +510,3 @@ VMJ,i,CD i
 VVS,i,CF i
 VZR,i,C9 i
 VZS,i,CB i
-XOR,(ab),AD a b
-XOR,(U),2D
-XOR,(X),0D
-XOR,(Y),1D
-XOR,#(ab),FD AD a b
-XOR,#(U),FD 2D
-XOR,#(X),FD 0D
-XOR,#(Y),FD 1D
