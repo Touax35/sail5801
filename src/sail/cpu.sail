@@ -68,18 +68,49 @@ val main : unit -> unit
 val interrupt : bits(4) -> unit
 
 function interrupt(ir) = {
-    let ir1 : bits(4) = (ir & 0x2);
-    if ((ir1 == 0x2) & (cpu.T[IE] == 0b1)) then {
-		// Timer Interrupt Routine
-        let t : bits(8) = 0b000 @ cpu.T[H] @ cpu.T[V] @ cpu.T[Z] @ cpu.T[IE] @ cpu.T[C];
-        bus_write(ME0, cpu.S, t);
-        cpu.S = sub16(cpu.S, 0x01);
-        reset_IE();
-        bus_write(ME0, cpu.S, cpu.PC[7..0]);
-        cpu.S = sub16(cpu.S, 0x01);
-        bus_write(ME0, cpu.S, cpu.PC[15..8]);
-        cpu.S = sub16(cpu.S, 0x01);
-        cpu.PC = bus_read(ME0, 0xFFFA) @ bus_read(ME0, 0xFFFB);
+    if (cpu.T[IE] == 0b1) then {
+        var vector_addr : bits(16) = 0x0000;
+        var handled : bool = false;
+
+        /* Check timer interrupt (IR[1]) - vector FFFA/FFFB */
+        if ((ir & 0x2) == 0x2) then {
+            vector_addr = 0xFFFA;
+            handled = true;
+        }
+        /* Check non-maskable interrupt (IR[0]) - vector FFFC/FFFD */
+        else if ((ir & 0x1) == 0x1) then {
+            vector_addr = 0xFFFC;
+            handled = true;
+        }
+        /* Check interrupt 2 (IR[2]) - vector FFF8/FFF9 */
+        else if ((ir & 0x4) == 0x4) then {
+            vector_addr = 0xFFF8;
+            handled = true;
+        }
+        /* Check interrupt 3 (IR[3]) - vector FFF6/FFF7 */
+        else if ((ir & 0x8) == 0x8) then {
+            vector_addr = 0xFFF6;
+            handled = true;
+        };
+
+        if (handled) then {
+            /* Save T register (flags) */
+            let t : bits(8) = 0b000 @ cpu.T[H] @ cpu.T[V] @ cpu.T[Z] @ cpu.T[IE] @ cpu.T[C];
+            bus_write(ME0, cpu.S, t);
+            cpu.S = sub16(cpu.S, 0x01);
+
+            /* Clear IE flag */
+            reset_IE();
+
+            /* Save PC (low byte then high byte) */
+            bus_write(ME0, cpu.S, cpu.PC[7..0]);
+            cpu.S = sub16(cpu.S, 0x01);
+            bus_write(ME0, cpu.S, cpu.PC[15..8]);
+            cpu.S = sub16(cpu.S, 0x01);
+
+            /* Jump to interrupt vector */
+            cpu.PC = bus_read(ME0, vector_addr) @ bus_read(ME0, vector_addr + 1);
+        };
     };
 }
 

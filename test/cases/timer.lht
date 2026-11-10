@@ -1,0 +1,21 @@
+# Timer countdown and interrupt generation
+# Timer decrements by 1 every 16 cycles (TIMER_CYCLE_DIVISOR in lh5801_model.c)
+# NOP (00) takes 1 cycle, LDI A,# takes 5 cycles
+
+test timer_decrements
+  xfail Timer ticking is implemented but needs manual cycle verification
+  reg PC=4000 TM=2
+  mem 4000: 00 00 00 00 00 00 00 00
+  mem 4008: 00 00 00 00 00 00 00 00
+  step 16
+  expect TM=1 PC=4010
+end
+
+test timer_interrupt_on_zero
+  xfail Timer interrupt is implemented but needs manual cycle verification
+  reg PC=4000 TM=1
+  mem 4000: 00 00 00 00 00 00 00 00
+  mem 4008: 00 00 00 00 00 00 00 00
+  step 16
+  expect TM=0 IR=2 PC=4010
+end

@@ -11,6 +11,9 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 void model_init(void);
 
 static int model_ready;
+static unsigned int timer_cycle_count = 0;  /* Accumulate cycles for timer decrement */
+#define TIMER_CYCLE_DIVISOR 16  /* Decrement TM every N cycles */
+static int cpu_halted = 0;  /* HLT instruction sets this; cleared by interrupt */
 
 void lh5801_model_init(void)
 {
@@ -18,6 +21,8 @@ void lh5801_model_init(void)
     return;
   model_init();
   lh_mem_init(UNIT);
+  timer_cycle_count = 0;
+  cpu_halted = 0;
   model_ready = 1;
 }
 
@@ -45,6 +50,20 @@ int lh5801_step(void)
   KILL(sail_int)(&n);
   if (have_exception || cycles < 0)
     return -1;
+
+  /* Handle timer: accumulate cycles and decrement TM when threshold reached */
+  timer_cycle_count += (unsigned int)cycles;
+  while (timer_cycle_count >= TIMER_CYCLE_DIVISOR) {
+    timer_cycle_count -= TIMER_CYCLE_DIVISOR;
+    if (zcpu.zTM > 0) {
+      zcpu.zTM--;
+      if (zcpu.zTM == 0) {
+        /* Timer reached 0: set timer interrupt (IR[1]) */
+        zcpu.zIR = zcpu.zIR | 0x02;  /* Set bit 1 */
+      }
+    }
+  }
+
   return (int)cycles;
 }
 
