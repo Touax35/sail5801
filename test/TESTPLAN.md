@@ -25,7 +25,6 @@ No test runs with `VEJ_ON_INTERRUPT_VECTORS=1`. To add one, make a directory `ca
 |---|---|
 | Cycle counts | The timing table of the manual is not in `doc/`. Only `load.lht`, `stack.lht` and `branch.lht` have cycle counts, and those counts are not verified against the manual. |
 | H and V after `ROL`, `ROR`, `SHL`, `SHR` | `doc/05` gives no rule. The cases use data for which the model gives H=0 and V=0. |
-| Z after `VMJ` and the conditional vector jumps | The manual is silent (only `VEJ` explicitly says Z resets). Following strict-parity-first, the model does not change Z. `VZS` taken and `VZR` not taken have no test case. |
 | Flags after `ADR` | `doc/01` says "may change" and "not impacted" (contradictory). The model keeps the flags. |
 | The low digit of A after `DRL` | The text in `doc/05` is not clear. |
 | `LDX P` | The manual does not say which value of the program counter goes to X. |

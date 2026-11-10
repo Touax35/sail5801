@@ -6,10 +6,11 @@
 # The return address is pushed low byte first: PL -> (S), then PH -> (S-1).
 # The vector is at FF00+i: (FF00+i) -> PH, (FF00+i+1) -> PL.
 #
-# The manual says "The flag Z is reset" for VEJ only. VMJ and the conditional
-# vector jumps say nothing about Z, so they do not change it (strict-parity-first).
-# The cases of VMJ and of the conditional jumps start with Z=0 and do not check Z,
-# so they pass without verification. VZS taken and VZR not taken are not tested.
+# The manual says "The flag Z is reset" for VEJ. VMJ and the conditional
+# vector jumps say they perform "the same as in the VMJ instruction", so Z is
+# reset for all of them. The cases of VMJ and of the conditional jumps start
+# with Z=0 and do not explicitly verify Z. VZS taken and VZR not taken have
+# no test case (would need Z=1 initially).
 
 test vej_c0
   reg PC=4000 S=7FFF T.Z=1 T.C=1

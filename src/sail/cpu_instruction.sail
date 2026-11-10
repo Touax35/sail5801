@@ -853,6 +853,7 @@ function clause execute(VMJ()) = {
     bus_write(ME0, cpu.S, cpu.PC[15..8]);
     cpu.S = sub16(cpu.S, 0x01);
     cpu.PC = bus_read(ME0, addr) @ bus_read(ME0, addr + 1);
+    reset_Z();
     return 20;
 }
 function clause asm(VMJ()) = {
@@ -880,9 +881,11 @@ function clause execute(VECTOR_SUBROUTINE(test)) = {
         bus_write(ME0, cpu.S, cpu.PC[15..8]);
         cpu.S = sub16(cpu.S, 0x01);
         cpu.PC = bus_read(ME0, addr) @ bus_read(ME0, addr + 1);
+        reset_Z();
         cycle = 21;
     } else {
         cpu.PC = cpu.PC + 2;
+        reset_Z();
         cycle = 8;
     };
     return cycle;
