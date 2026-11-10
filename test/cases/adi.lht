@@ -1,0 +1,113 @@
+# ADI: Add Immediate (to accumulator and memory forms)
+
+# ADI A,#i: Add immediate to A
+test adi_a_basic
+  reg PC=4000 A=30 T=0
+  mem 4000: 30 20
+  step
+  expect PC=4002 A=50 T.C=0 T.Z=0
+end
+
+# ADI A,#i: Generate carry
+test adi_a_carry
+  reg PC=4000 A=F0 T=0
+  mem 4000: 30 20
+  step
+  expect PC=4002 A=10 T.C=1 T.Z=0
+end
+
+# ADI A,#i: Result zero sets Z
+test adi_a_zero
+  reg PC=4000 A=80 T=0
+  mem 4000: 30 80
+  step
+  expect PC=4002 A=00 T.Z=1 T.C=1
+end
+
+# ADI (R),#i: Add immediate to memory at (R)
+test adi_indirect_basic
+  reg PC=4000 X=5000 T=0
+  mem 4000: 34 00 20
+  mem 5000: 30
+  step
+  expect PC=4003 A=50 mem 5000: 50 T.C=0
+end
+
+# ADI (R),#i: Memory carry out
+test adi_indirect_carry
+  reg PC=4000 X=6000 T=0
+  mem 4000: 34 00 F0
+  mem 6000: 20
+  step
+  expect PC=4003 mem 6000: 10 T.C=1
+end
+
+# ADI (ab),#i: Add immediate to absolute address
+test adi_absolute_basic
+  reg PC=4000 T=0
+  mem 4000: 34 01 70 00 30
+  mem 7000: 20
+  step
+  expect PC=4005 mem 7000: 50 T.C=0
+end
+
+# ADI (ab),#i: Absolute address carry
+test adi_absolute_carry
+  reg PC=4000 T=0
+  mem 4000: 34 01 80 00 FF
+  mem 8000: 01
+  step
+  expect PC=4005 mem 8000: 00 T.C=1 T.Z=1
+end
+
+# ADI #(ab),#i: ME1 form with absolute address in operand
+test adi_me1_basic
+  xfail ME1 (page 1) memory access needs verification
+  reg PC=4000 T=0
+  mem1 7000: 20
+  mem 4000: 34 03 70 00 30
+  step
+  expect PC=4005 mem1 7000: 50 T.C=0
+end
+
+# Half-carry in ADI A
+test adi_a_half_carry
+  reg PC=4000 A=08 T=0
+  mem 4000: 30 08
+  step
+  expect PC=4002 A=10 T.H=1
+end
+
+# Overflow in ADI A (two positive numbers -> negative)
+test adi_a_overflow_pos_plus_pos
+  reg PC=4000 A=7F T=0
+  mem 4000: 30 01
+  step
+  expect PC=4002 A=80 T.V=1
+end
+
+# Overflow in ADI A (two negative numbers -> positive)
+test adi_a_overflow_neg_plus_neg
+  reg PC=4000 A=80 T=0
+  mem 4000: 30 80
+  step
+  expect PC=4002 A=00 T.V=1 T.Z=1
+end
+
+# ADI (R) with Y register
+test adi_indirect_y
+  reg PC=4000 Y=6000 T=0
+  mem 4000: 34 01 40
+  mem 6000: 30
+  step
+  expect PC=4003 mem 6000: 70
+end
+
+# ADI (R) with U register
+test adi_indirect_u
+  reg PC=4000 U=7000 T=0
+  mem 4000: 34 02 50
+  mem 7000: 40
+  step
+  expect PC=4003 mem 7000: 90
+end

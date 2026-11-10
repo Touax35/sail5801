@@ -1,0 +1,174 @@
+# Shift and rotate operations: SHL, SHR, ROL, ROR, DRL, DRR, AEX
+
+# SHL A: Shift left logical (multiply by 2, bit 7 -> C)
+test shl_basic
+  reg PC=4000 A=42 T=0
+  mem 4000: 17
+  step
+  expect PC=4001 A=84 T.C=0 T.Z=0
+end
+
+# SHL A: Shift out bit 7
+test shl_carry_out
+  reg PC=4000 A=80 T=0
+  mem 4000: 17
+  step
+  expect PC=4001 A=00 T.C=1 T.Z=1
+end
+
+# SHL (X): Shift memory left
+test shl_memory
+  reg PC=4000 X=5000 T=0
+  mem 4000: 1B 00
+  mem 5000: 42
+  step
+  expect PC=4002 mem 5000: 84 T.C=0
+end
+
+# SHL (X) with carry out
+test shl_memory_carry
+  reg PC=4000 X=5000 T=0
+  mem 4000: 1B 00
+  mem 5000: 80
+  step
+  expect PC=4002 mem 5000: 00 T.C=1 T.Z=1
+end
+
+# SHR A: Shift right logical (divide by 2, bit 0 -> C)
+test shr_basic
+  reg PC=4000 A=84 T=0
+  mem 4000: 16
+  step
+  expect PC=4001 A=42 T.C=0 T.Z=0
+end
+
+# SHR A: Shift out bit 0
+test shr_carry_out
+  reg PC=4000 A=01 T=0
+  mem 4000: 16
+  step
+  expect PC=4001 A=00 T.C=1 T.Z=1
+end
+
+# SHR (X): Shift memory right
+test shr_memory
+  reg PC=4000 X=5000 T=0
+  mem 4000: 1A 00
+  mem 5000: 84
+  step
+  expect PC=4002 mem 5000: 42 T.C=0
+end
+
+# ROL A: Rotate left through carry
+test rol_basic
+  reg PC=4000 A=42 T=1
+  mem 4000: 19
+  step
+  expect PC=4001 A=85 T.C=0
+end
+
+# ROL A: Rotate with carry out
+test rol_carry
+  reg PC=4000 A=80 T=0
+  mem 4000: 19
+  step
+  expect PC=4001 A=00 T.C=1 T.Z=1
+end
+
+# ROR A: Rotate right through carry
+test ror_basic
+  reg PC=4000 A=84 T=0
+  mem 4000: 18
+  step
+  expect PC=4001 A=42 T.C=0
+end
+
+# ROR A: Rotate with carry in
+test ror_carry_in
+  reg PC=4000 A=84 T=1
+  mem 4000: 18
+  step
+  expect PC=4001 A=C2 T.C=0
+end
+
+# DRL A: Decimal rotate left
+test drl_basic
+  reg PC=4000 A=81 T=0
+  mem 4000: 12
+  step
+  expect PC=4001 A=18 T.C=0
+end
+
+# DRL A: With decimal overflow
+test drl_carry
+  reg PC=4000 A=91 T=0
+  mem 4000: 12
+  step
+  expect PC=4001 A=19 T.C=1
+end
+
+# DRR A: Decimal rotate right
+test drr_basic
+  reg PC=4000 A=18 T=0
+  mem 4000: 13
+  step
+  expect PC=4001 A=81 T.C=0
+end
+
+# DRR A: With decimal underflow
+test drr_carry
+  reg PC=4000 A=19 T=0
+  mem 4000: 13
+  step
+  expect PC=4001 A=91 T.C=1
+end
+
+# AEX A: Arithmetic exchange (swap nibbles)
+test aex_swap_nibbles
+  reg PC=4000 A=A5 T=0
+  mem 4000: 14
+  step
+  expect PC=4001 A=5A T.Z=0
+end
+
+# AEX A: Swap produces zero
+test aex_zero
+  reg PC=4000 A=00 T=0
+  mem 4000: 14
+  step
+  expect PC=4001 A=00 T.Z=1
+end
+
+# ROL (X): Rotate memory left
+test rol_memory
+  reg PC=4000 X=5000 T=1
+  mem 4000: 1D 00
+  mem 5000: 42
+  step
+  expect PC=4002 mem 5000: 85 T.C=0
+end
+
+# ROR (X): Rotate memory right
+test ror_memory
+  reg PC=4000 X=5000 T=0
+  mem 4000: 1C 00
+  mem 5000: 84
+  step
+  expect PC=4002 mem 5000: 42 T.C=0
+end
+
+# Shift operations with all bits set
+test shl_all_bits
+  reg PC=4000 A=FF T=0
+  mem 4000: 17
+  step
+  expect PC=4001 A=FE T.C=1
+end
+
+# Shift operations with all bits clear
+test shr_all_clear
+  reg PC=4000 A=00 T=0
+  mem 4000: 16
+  step
+  expect PC=4001 A=00 T.C=0 T.Z=1
+end
