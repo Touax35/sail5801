@@ -6,11 +6,10 @@
 # The return address is pushed low byte first: PL -> (S), then PH -> (S-1).
 # The vector is at FF00+i: (FF00+i) -> PH, (FF00+i+1) -> PL.
 #
-# The manual says "The flag Z is reset" for VEJ only. It says nothing about
-# the flags for VMJ and the conditional vector jumps. The model resets Z for
-# all of them, as PockEmul does. No case below depends on that: the cases of
-# VMJ and of the conditional jumps start with Z=0. VZS taken and VZR not
-# taken need Z=1 and are not tested for that reason.
+# The manual says "The flag Z is reset" for VEJ only. VMJ and the conditional
+# vector jumps say nothing about Z, so they do not change it (strict-parity-first).
+# The cases of VMJ and of the conditional jumps start with Z=0 and do not check Z,
+# so they pass without verification. VZS taken and VZR not taken are not tested.
 
 test vej_c0
   reg PC=4000 S=7FFF T.Z=1 T.C=1
