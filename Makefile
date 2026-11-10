@@ -1,74 +1,137 @@
 #
-#SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-3.0-or-later
 #
-#Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
+# Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #
 
 #==============
-# Includes
-#==============
-
-#==============
-# Make variables
+# Configuration
 #==============
 
 PROJECT_DIR := $(shell pwd)
-ROM_FILE := ${PROJECT_DIR}/etc/PC-1500.ROM
+ROM_FILE ?= ${PROJECT_DIR}/etc/PC-1500.ROM
 
-# The sail compiler expects that SAIL_DIR is set in the environment.
-#   The sh env var, SAIL_DIR, is set and exported using the make
-#   variable, SAIL_DIR. I hope this is not too confusing.
-SAIL_DIR := $(shell opam var sail:share)
-SAIL := $(shell opam var sail:bin)/sail
+# Sail configuration
+SAIL_DIR ?= $(shell opam var sail:share 2>/dev/null || echo "")
+SAIL ?= $(shell opam var sail:bin 2>/dev/null || echo "")/sail
 SAIL_OUTFILE := cpu_sail
 SAIL_FLAGS := -c --c-no-main --c-include cpu_rts.h -o ${SAIL_OUTFILE}
-#SAIL_SRC ?= src/sail/list.sail
+
+# Feature flags (can be overridden: make V_REGISTER=1)
+V_REGISTER ?= 0
+LOG_LEVEL_ALL ?= 0
+USE_NEW_MNEMONICS ?= 0
+
+# Sail source selection
 SAIL_SRC ?= src/sail/cpu.sail
+SAIL_DEFINES :=
+ifeq ($(V_REGISTER),1)
+  SAIL_DEFINES += -DV_REGISTER
+endif
+ifeq ($(LOG_LEVEL_ALL),1)
+  SAIL_DEFINES += -DLOG_LEVEL_ALL
+endif
+ifeq ($(USE_NEW_MNEMONICS),1)
+  SAIL_DEFINES += -DUSE_NEW_MNEMONICS
+endif
 
-SDL_FLAGS := $(shell pkg-config --cflags --libs sdl3)
+# C compiler and flags
+CC ?= gcc
+CFLAGS ?= -O2 -Wall -Wextra
+CFLAGS += -Wno-switch
 
-# cpu_sail.c is the file that sail generates as output from the
-#   sail compilation process. It will be compiled with
-#   other C code to generate an executable
-# ${SAIL_DIR}/lib/*.c is a set of C code used for interaction
-#   with the programming environment. It also provides
-#   functionality that cannot be natively supported by sail.
-#
+# SDL3 configuration
+SDL_CFLAGS := $(shell pkg-config --cflags sdl3 2>/dev/null)
+SDL_LIBS := $(shell pkg-config --libs sdl3 2>/dev/null)
+
+# GMP configuration (with Homebrew fallback on macOS)
+GMP_CFLAGS := $(shell pkg-config --cflags gmp 2>/dev/null || echo "-I$(shell brew --prefix 2>/dev/null)/include")
+GMP_LIBS := $(shell pkg-config --libs gmp 2>/dev/null || echo "-L$(shell brew --prefix 2>/dev/null)/lib -lgmp")
+
+# Include and library paths
+SAIL_LIBS := -I${SAIL_DIR}/lib -lz ${GMP_LIBS}
+CFLAGS += ${GMP_CFLAGS} ${SDL_CFLAGS} -I${SAIL_DIR}/lib -I${PROJECT_DIR}/src/c -I${PROJECT_DIR}
+LDFLAGS += ${SDL_LIBS} ${SAIL_LIBS}
+
+# Source files
 C_SRC := cpu_sail.c ${PROJECT_DIR}/src/c/*.c ${SAIL_DIR}/lib/*.c
-CC := gcc
-BREW_CCFLAGS := -I$(shell brew --prefix)/include -L$(shell brew --prefix)/lib
-# SAIL produces code with switch with only one case and no default, so "-Wno-switch" 
-SAIL_CCFLAGS := -Wno-switch -I ${SAIL_DIR}/lib -lgmp -lz 
-CCFLAGS := ${BREW_CCFLAGS} ${SAIL_CCFLAGS} ${SDL_FLAGS} -I ${PROJECT_DIR}/src/c -I ${PROJECT_DIR}/.
+SAIL_SOURCES := $(shell find src/sail -name "*.sail" 2>/dev/null)
 
 #==============
-# Targets and Rules
+# Targets
 #==============
-all: run
 
-list: SAIL_SRC := src/sail/list.sail
-list: run
+.PHONY: all build run list clean clean_all test help
 
+all: build
 
 build: cpu_sail
+	@echo "Build complete: ./cpu_sail"
 
-install:
-
-run: cpu_sail
+run: build
 	./cpu_sail -b 0xC000,${ROM_FILE}
 
+list: SAIL_SRC := src/sail/list.sail
+list: build
+	./cpu_sail
+
+test:
+	@echo "No tests implemented yet. See docs/project/issues.md"
+
+help:
+	@echo "Usage: make [target] [VAR=value]"
+	@echo ""
+	@echo "Targets:"
+	@echo "  all              Build the emulator (default)"
+	@echo "  build            Compile cpu_sail binary"
+	@echo "  run              Build and run the emulator"
+	@echo "  list             Build and generate ISA listing (CSV)"
+	@echo "  test             Run tests (not yet implemented)"
+	@echo "  clean            Remove generated files"
+	@echo "  clean_all        Remove all artifacts (including generated code)"
+	@echo ""
+	@echo "Configuration variables (override with make VAR=value):"
+	@echo "  V_REGISTER=1              Enable V register (default: 0)"
+	@echo "  LOG_LEVEL_ALL=1           Enable detailed logging (default: 0)"
+	@echo "  USE_NEW_MNEMONICS=1       Use new instruction mnemonics (default: 0)"
+	@echo "  SAIL_SRC=path             Sail source file (default: src/sail/cpu.sail)"
+	@echo "  ROM_FILE=path             PC-1500 ROM file (default: etc/PC-1500.ROM)"
+	@echo "  CC=compiler               C compiler (default: gcc)"
+	@echo "  CFLAGS=flags              C compilation flags (default: -O2 -Wall -Wextra)"
+	@echo ""
+	@echo "Examples:"
+	@echo "  make                      Build with defaults"
+	@echo "  make V_REGISTER=1         Build with V register enabled"
+	@echo "  make list V_REGISTER=1    Generate ISA listing with V register"
+	@echo "  make LOG_LEVEL_ALL=1 run  Build with logging and run"
+
+#==============
+# Build Rules
+#==============
+
 cpu_sail: cpu_sail.c
-	gcc ${C_SRC} ${CCFLAGS} -o $@
+	${CC} ${CFLAGS} ${C_SRC} ${LDFLAGS} -o $@
+	@echo "Linked: $@"
 
-# In the following rule, the environment variable, SAIL_DIR, must be
-# set in order for the sail compilation step to work correctly.
-cpu_sail.c: ${SAIL_SRC}
-	SAIL_DIR=${SAIL_DIR} ; export SAIL_DIR ; \
-	${SAIL} ${SAIL_FLAGS} ${SAIL_SRC}
+cpu_sail.c: ${SAIL_SOURCES}
+	@if [ -z "${SAIL_DIR}" ]; then \
+		echo "Error: Sail not found. Run: opam install sail"; \
+		exit 1; \
+	fi
+	@if [ -z "${SAIL}" ] || [ ! -x "${SAIL}" ]; then \
+		echo "Error: Sail compiler not found at ${SAIL}"; \
+		exit 1; \
+	fi
+	SAIL_DIR=${SAIL_DIR} ${SAIL} ${SAIL_FLAGS} ${SAIL_DEFINES} ${SAIL_SRC}
+	@echo "Generated: $@"
 
-# clean: cleans only local artifacts
+#==============
+# Cleanup
+#==============
+
 clean:
-	rm -f cpu_sail cpu_sail.c cpu_sail.h cpu_main.ml
+	rm -f cpu_sail cpu_sail.c cpu_sail.h cpu_main.ml *.o
+	@echo "Cleaned generated files"
 
-# Cleans local artifacts and the install location
-clean_all:
+clean_all: clean
+	@echo "Full cleanup complete"

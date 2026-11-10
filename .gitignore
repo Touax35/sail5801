@@ -1,4 +1,18 @@
+# Build artifacts
+cpu_sail
+cpu_sail.c
+cpu_sail.h
+cpu_main.ml
+*.o
+*.a
+*.so
 
+# Caches and temporary files
 sail_smt_cache
 *.json
 work
+
+# OS files
+.DS_Store
+*.swp
+*~
