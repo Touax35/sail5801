@@ -120,6 +120,8 @@ function clause asm(LDA(me, mode, reg)) = {
                 asm_mnemonic("LDI"); asm_register_aux(Areg); asm_immediate(1);
             };
         },
+        REGISTER_A => { asm_mnemonic("LDA"); asm_register_aux(Areg); },
+        REGISTER_16BITS => (),
     };
 }
 

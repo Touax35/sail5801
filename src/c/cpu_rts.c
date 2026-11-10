@@ -47,6 +47,9 @@ void lh5801_bind_pc1500(void)
 unit open_json_file(const_sail_string file)
 {
     state.json_file = fopen(file, "r");
+    if (!state.json_file) {
+        fprintf(stderr, "Warning: Could not open %s\n", file);
+    }
     state.json = NULL;
     return UNIT;
 }
@@ -57,10 +60,11 @@ uint64_t read_one_json_line(unit u)
     {
         cJSON_Delete(state.json);
     }
-    if (fgets(state.line, sizeof(state.line), state.json_file) == NULL)
+    if (!state.json_file || fgets(state.line, sizeof(state.line), state.json_file) == NULL)
     {
         fprintf(stderr, "Info: (read_one_json_line) Could not read state.line\n");
-        fclose(state.json_file);
+        if (state.json_file) fclose(state.json_file);
+        state.json_file = NULL;
         return 255;
     }
     state.json = cJSON_Parse(state.line);
@@ -69,7 +73,10 @@ uint64_t read_one_json_line(unit u)
 
 unit close_json_file(unit u)
 {
-    fclose(state.json_file);
+    if (state.json_file) {
+        fclose(state.json_file);
+        state.json_file = NULL;
+    }
     return UNIT;
 }
 
@@ -91,14 +98,12 @@ uint64_t int_json_get_field(const_sail_string item)
     cJSON *field = cJSON_GetObjectItemCaseSensitive(state.json, item);
     if (cJSON_IsString(field) && field->valuestring != NULL)
     {
-      int result;
-      int n = sscanf(field->valuestring, "%x", &result);
-      return (uint64_t)result;
+      int result = 0;
+      if (sscanf(field->valuestring, "%x", &result) == 1) {
+          return (uint64_t)result;
+      }
     }
-    else
-    {
-      return -1;
-    }
+    return -1;
     return UNIT;
 }
 

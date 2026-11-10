@@ -303,6 +303,7 @@ function operand_read(me, mode, reg) = {
             cpu.PC = cpu.PC + 1;
         },
         REGISTER_A => ope = cpu.A,
+        REGISTER_16BITS => ope = 0x00,  /* Not used in this context */
     };
     ope
 }
@@ -344,7 +345,9 @@ function result_write(me, mode, reg, v) = {
                 Vreg => bus_write(me, cpu.V, v),
             },
         ABSOLUTE => bus_write(me, cpu.addr_buf, v),
+        IMMEDIATE => (),  /* Not used in this context */
         REGISTER_A => cpu.A = v,
+        REGISTER_16BITS => (),  /* Not used in this context */
     };
 }
 

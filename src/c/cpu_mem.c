@@ -118,6 +118,6 @@ unit printf_hex_c(const_sail_string str, uint64_t d)
 
 unit sprintf_hex_c(sail_string *out, const_sail_string str, uint64_t d)
 {
-  sprintf(*out, str, (int)d);
+  snprintf(*out, 256, str, (int)d);
   return UNIT;
 }

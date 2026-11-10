@@ -242,13 +242,35 @@ int main(int argc, char *argv[])
     state.key_matrix = 0x100;
     for(int i = 0; i < 160; i++) {state.display_buffer[i] = 0;}
 
-    SDL_Init(SDL_INIT_VIDEO);
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
+        return 1;
+    }
 
     SDL_Window *window = SDL_CreateWindow("SDL3 App", 640, 480, 0);
+    if (!window) {
+        fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
+        SDL_Quit();
+        return 1;
+    }
+
     SDL_Renderer *renderer = SDL_CreateRenderer(window, NULL);
+    if (!renderer) {
+        fprintf(stderr, "SDL_CreateRenderer failed: %s\n", SDL_GetError());
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
 
     ThreadContext ctx = { argc, argv, &state };
-    SDL_CreateThread(emulator_thread, "emu", &ctx);
+    SDL_Thread *thread = SDL_CreateThread(emulator_thread, "emu", &ctx);
+    if (!thread) {
+        fprintf(stderr, "SDL_CreateThread failed: %s\n", SDL_GetError());
+        SDL_DestroyRenderer(renderer);
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
 
     SDL_Event event;
     bool running = true;
