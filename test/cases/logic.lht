@@ -1,9 +1,6 @@
 # AND, ORA, EOR and the immediate forms ANI, ORI, EAI.
 # Only the flag Z changes.
 # Reference: doc/01_Add_subtract_and_logical_instructions.md
-#
-# The manual names the exclusive OR "EOR". The disassembler of the model
-# prints "XOR" for the same opcodes.
 
 test and_x_indirect
   reg PC=4000 A=3C X=5000
