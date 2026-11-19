@@ -27,7 +27,11 @@ void lh5801_model_init(void);
 /* cpu_init plus a program counter. Does not touch memory. */
 void lh5801_reset(uint16_t pc);
 
-/* One instruction. >0 cycles, 0 illegal opcode, <0 Sail exception or failed decode. */
+/* One instruction. A pending interrupt request (IR0, or IR1/IR2 with IE
+   set) is served first: T and P are pushed and P jumps through the
+   vector, then the instruction at the vector runs. The cycles returned
+   are the instruction's only. >0 cycles, 0 illegal opcode, <0 Sail
+   exception or failed decode. */
 int lh5801_step(void);
 
 void lh5801_get_regs(struct lh5801_regs *r);

@@ -4,8 +4,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 */
 
-/* JSON log and SDL delay used by the standalone emulator.
-   The uCsim build steps the model itself and does not link SDL. */
+/* Host functions of the standalone emulator: JSON log, SDL delay, and
+   the host poll (ON/BREAK key, ALL RESET). The uCsim build and the test
+   runners step the model themselves and do not link SDL; the poll
+   returns 0, so no key is down and no reset is requested. */
 
 #include "cpu_rts.h"
 

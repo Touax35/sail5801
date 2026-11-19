@@ -48,7 +48,7 @@ make help
 |---|---|
 | `src/sail/` | The Sail model. `cpu.sail` is the CPU, `list.sail` prints the instruction table. |
 | `src/c/` | The SDL3 PC-1500 emulator: `cpu_main.c` (window, events, host key mapping), `pc1500_view.c` (drawing of the display and the keyboard), `pc1500_font.c` (TrueType text, with the vendored `stb_truetype.h`, public domain or MIT), `pc1500_keys.c` (key matrix, tap queue, ON and ALL RESET), `cpu_rts.c` (hooks between the model and the emulator). |
-| `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`). uCsim and the tests use it. |
+| `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`), and the stubs of the emulator's host functions (`rts_stub.c`). uCsim and the tests use it. See [uCsim interface](#ucsim-interface). |
 | `doc/` | The instruction descriptions of the Sharp manual, transcribed. |
 | `ISA/` | The instruction tables, one for each combination of `V_REGISTER` and `NEW_MNEMONICS`. |
 | `test/` | The tests. See `test/README.md`. |
@@ -60,6 +60,23 @@ make help
 - The manual calls this instruction `EOR` (exclusive OR). The disassembler uses the manual name.
 
 `test/TESTPLAN.md` lists what the tests do not verify.
+
+## uCsim interface
+
+`ucsim_lh5801` (in `git-mirror/sim/ucsim/src/sims/lh5801.src`) builds the model from this directory (`SAIL_MODEL_DIR`). It links the generated `cpu_sail.c`, `src/ucsim/lh5801_model.c`, `src/ucsim/rts_stub.c` and `src/c/cpu_mem.c`, with `V_REGISTER` on.
+
+| Function | File | Use in uCsim |
+|---|---|---|
+| `lh5801_model_init`, `lh5801_reset`, `lh5801_step`, `lh5801_get_regs`, `lh5801_set_regs` | `src/ucsim/lh5801_model.h` | Start, reset, one instruction, register exchange |
+| `lh5801_set_mem_hooks`, `lh5801_set_in_hook` | `src/c/lh5801_hooks.h` | Memory and IN port reads go to uCsim |
+| `lh5801_set_flat_mem(1)` | `src/c/lh5801_hooks.h` | ME0 is the flat SDCC image; the PC-1500 address decoder is off |
+| `lh5801_key_matrix` | `src/c/lh5801_hooks.h` | IN port value for uCsim's `KEY` register |
+
+- `lh5801_step` serves a pending interrupt request first (IR0, or IR1 and IR2 when IE is set), then runs the instruction at the vector. The cycles it returns are those of the instruction.
+- `rts_stub.c` stands in for the emulator's host functions. Its `host_poll_c` returns 0: no ON key, no ALL RESET.
+- The LH5810 is not reached in flat memory.
+
+After a change to these files or to the Sail model, rebuild uCsim (`make` in `git-mirror/build/sim/ucsim/src/sims/lh5801.src`) and run `./lh5801-regress.py --smoke` from the parent directory. `make test` does not build uCsim.
 
 ## PC-1500 emulator
 

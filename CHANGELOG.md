@@ -35,7 +35,6 @@
 
 - The timer countdown in `lh5801_model.c` (TM decreased by 1 each 16 cycles). No source in this repository gives this rule.
 - The register accessor functions (`lh5801_get_pc` and so on). Nothing used them.
-- `lh5801_key_matrix()`, replaced by `src/c/pc1500_keys.c`.
 
 ### Corrections to the C code
 
