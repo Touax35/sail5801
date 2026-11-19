@@ -18,15 +18,18 @@
 
 ### PC-1500 emulator
 
-- New key mapping and keyboard (see "PC-1500 emulator" in `README.md`). Several keys can be down at the same time, and a key stays down until its host key is released. Digits and punctuation follow the host keyboard layout. Before, only one key was kept and any other SDL event released it.
+- New key mapping and keyboard (see "PC-1500 emulator" in `README.md`). Several keys can be down at the same time, and a key stays down until its host key is released. Before, only one key was kept and any other SDL event released it.
+- Characters typed on the host follow its keyboard layout. Those that need SHIFT on the PC-1500 (`! " # $ % & < > ? : , ; @ ^`) are sent as SHIFT, then the key that carries them.
 - F12 is the ON/BREAK key, on PB7 of the LH5810. A running BASIC program stops with `BREAK IN <line>`.
 - Ctrl+F12 is the ALL RESET switch. The CPU resets as the RESET pin does (IE, IR0 to IR2, PU and PV reset, P loaded from FFFE and FFFF; the other registers are kept). All the LH5810 registers go to 0. The memory is kept.
 - LH5810: MSK, IF and DDB registers. A rising edge of PB7 in input mode sets IF1. The INT output (IF AND MSK) drives the MI input of the CPU.
-- The display looks like the PC-1500 LCD: grey-green glass in a silver bezel, dark dots, and the annunciators at their places on the glass (BUSY, SHIFT, カナ, SMALL, DE G RAD, RUN, PRO, RESERVE, DEF, I II III). Before, red dots and one line of debug text on black. The colours, the dot pitch and the places come from two photos of a real display. The matrix shows 7 rows, as the glass has; row 8 of the display memory is not drawn.
-- The window shows the whole calculator, after a photo: the display in its panel and, under it, a simplified keyboard with rounded keys at their places, their shifted legends, and their host keys in blue badges. Held keys and ON are drawn pressed. The window can be resized and keeps its shape. The drawing is in `src/c/pc1500_view.c`.
-- The LCD dots sit on whole screen pixels: one dot size and one pitch for the whole matrix, rounded for the window size, so that all dots and gaps are equal at any size.
-- The keys can be clicked: a key stays down while the mouse button is held, as on the real keyboard.
-- Text is TrueType, rasterised at the window's resolution: a condensed bold sans on the keys (Arial Narrow Bold, or Liberation Sans Narrow / DejaVu Sans Condensed on Linux), Arial Bold for the LCD legends. The fonts are the system's; `src/c/stb_truetype.h` (public domain or MIT) is vendored. Without a font the window uses SDL's debug font.
+- The window shows the whole calculator, laid out after photos of a real PC-1500. Before, it showed red dots and one line of debug text on black.
+  - The LCD has the photos' colours, dot pitch and annunciator places. The dots sit on whole screen pixels, so all dots and gaps are equal at any size. The matrix shows 7 rows, as the glass has; row 8 of the display memory is not drawn.
+  - Under it, a simplified keyboard: rounded keys at their places, their shifted legends, and their host keys in blue badges. Held keys and ON are drawn pressed.
+  - A click on a key presses it until the mouse button is released.
+  - The window opens at 1400 x 616, can be resized and keeps its shape.
+  - Text is TrueType from the system's fonts, rasterised at the window's resolution (`src/c/pc1500_font.c`, with the vendored `src/c/stb_truetype.h`, public domain or MIT). Without a font the window uses SDL's debug font.
+  - The drawing moved from `cpu_main.c` to `src/c/pc1500_view.c`.
 
 ### Removed
 

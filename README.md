@@ -63,18 +63,26 @@ make help
 
 ## PC-1500 emulator
 
-`make run` opens a window with the PC-1500 display and runs the ROM on the Sail CPU.
+`make run` opens a window with a picture of the PC-1500 and runs the ROM on the Sail CPU.
 
-The emulator has:
+### Emulated hardware
 
-- the display: the 156 x 7 dot matrix and the annunciators, drawn at the places and in the colours of a real PC-1500 LCD;
-- a picture of the keyboard under the display, with the host key of each PC-1500 key in a blue badge. A click on a key presses it until the mouse button is released. A key is drawn pressed while it is down. The window can be resized;
-- the keyboard: the LH5810 port A drives the key columns and the CPU reads the rows on its IN port;
-- the ON/BREAK key, on PB7 of the LH5810;
-- the LH5810 port registers (DDA, DDB, OPA, OPB, OPC) and interrupt registers (MSK, IF). The LH5810 INT output drives the MI input of the CPU;
-- the ALL RESET switch. It resets the CPU and the LH5810, and keeps the memory.
+- The keyboard: the LH5810 port A drives the key columns and the CPU reads the rows on its IN port.
+- The ON/BREAK key, on PB7 of the LH5810.
+- The LH5810 port registers (DDA, DDB, OPA, OPB, OPC) and interrupt registers (MSK, IF). The LH5810 INT output drives the MI input of the CPU.
+- The ALL RESET switch. It resets the CPU and the LH5810, and keeps the memory.
+- The display memory (7600H-764FH, 7700H-774FH): the 156 x 7 dot matrix and the annunciators.
 
-The LH5810 serial interface, the clock chip and the printer are not emulated.
+The LH5810 serial interface, the clock chip, the printer and the battery indicator are not emulated.
+
+### Window
+
+- The display is at the top, the keyboard under it, laid out after photos of a real PC-1500. The look is simplified: flat colours, plain rounded keys, no maker's logo.
+- The LCD has the colours of the photos. Each annunciator (BUSY, SHIFT, カナ, SMALL, DE G RAD, RUN, PRO, RESERVE, DEF, I II III) is at its place on the glass. The dots sit on whole screen pixels, so all dots and gaps are equal at any window size.
+- Each key shows its shifted legend above it and, in a blue badge, its host key when that is not the legend.
+- A click on a key presses it until the mouse button is released, as a finger on the real key. A key is drawn pressed while it is down, from the host keyboard or the mouse.
+- The window opens at 1400 x 616, can be resized and keeps its shape.
+- The text uses the system's TrueType fonts: Arial Narrow Bold on the keys and Arial Bold on the LCD. On Linux it uses Liberation Sans or DejaVu Sans (package `fonts-liberation` or `fonts-dejavu`). Without any of them the window uses SDL's built-in 8 x 8 font.
 
 ### Start
 
@@ -85,16 +93,16 @@ After a cold start or an ALL RESET the ROM shows `NEW0?:CHECK`. Press ON (F12), 
 The diagram follows the layout of the PC-1500 keyboard. In each key: top right, the shifted legend; middle, the PC-1500 key; bottom, the host key. An empty bottom line means that the host key is the same as the PC-1500 key. `⇧` is host Shift, `⌫` is Backspace.
 
 ```text
-                ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐                                                ┌───────┐ ┌──────┐ ┌───────┐
-                │   ! │ │   " │ │   # │ │   $ │ │   % │ │   & │                                                │       │ │      │ │ BREAK │
-                │  F1 │ │  F2 │ │  F3 │ │  F4 │ │  F5 │ │  F6 │                                                │ SHIFT │ │ OFF  │ │   ON  │
-                │     │ │     │ │     │ │     │ │     │ │     │                                                │  Tab  │ │ ⇧F12 │ │  F12  │
-                └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘                                                └───────┘ └──────┘ └───────┘
-┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐    ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐
-│     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │    │      │ │      │ │      │ │    ? │ │   CA │
-│ DEF │ │  Q  │ │  W  │ │  E  │ │  R  │ │  T  │ │  Y  │ │  U  │ │  I  │ │  O  │ │  P  │    │  7   │ │  8   │ │  9   │ │  /   │ │  CL  │
-│  F9 │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │    │      │ │      │ │      │ │      │ │  F7  │
-└─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘    └──────┘ └──────┘ └──────┘ └──────┘ └──────┘
+┌─────┐         ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐                                                ┌───────┐ ┌──────┐ ┌───────┐
+│     │         │   ! │ │   " │ │   # │ │   $ │ │   % │ │   & │                                                │       │ │      │ │ BREAK │
+│ DEF │         │  F1 │ │  F2 │ │  F3 │ │  F4 │ │  F5 │ │  F6 │                                                │ SHIFT │ │ OFF  │ │   ON  │
+│  F9 │         │     │ │     │ │     │ │     │ │     │ │     │                                                │  Tab  │ │ ⇧F12 │ │  F12  │
+└─────┘         └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘                                                └───────┘ └──────┘ └───────┘
+        ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐    ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐
+        │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │    │      │ │      │ │      │ │    ? │ │   CA │
+        │  Q  │ │  W  │ │  E  │ │  R  │ │  T  │ │  Y  │ │  U  │ │  I  │ │  O  │ │  P  │    │  7   │ │  8   │ │  9   │ │  /   │ │  CL  │
+        │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │    │      │ │      │ │      │ │      │ │  F7  │
+        └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘    └──────┘ └──────┘ └──────┘ └──────┘ └──────┘
       ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐              ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐
       │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │              │      │ │      │ │      │ │    : │ │      │
       │  A  │ │  S  │ │  D  │ │  F  │ │  G  │ │  H  │ │  J  │ │  K  │ │  L  │              │  4   │ │  5   │ │  6   │ │  *   │ │ MODE │
@@ -115,8 +123,9 @@ The diagram follows the layout of the PC-1500 keyboard. In each key: top right, 
 Keys outside the diagram: **Ctrl+F12** is the ALL RESET switch.
 
 - **Held keys.** Letters, keypad digits, arrows, F1 to F12, Return, Space and Backspace hold the PC-1500 key while the host key is down. Several keys can be down at the same time.
-- **Typed characters.** Digits and `. - * / + = ( ) ! " # $ % & < >` come from the text of the host keyboard layout, so they follow AZERTY, QWERTZ and other layouts. A character that needs SHIFT on the PC-1500 is sent as SHIFT, then the key.
+- **Typed characters.** Digits and `. - * / + = ( ) ! " # $ % & < > ? : , ; @ ^` come from the text of the host keyboard layout, so they follow AZERTY, QWERTZ and other layouts. A character that needs SHIFT on the PC-1500 is sent as SHIFT, then the key.
 - **Host Shift** is only a modifier. Tab is the PC-1500 SHIFT key.
+- **Mouse.** A click on a key of the picture holds it while the button is down.
 - **Taps are queued.** Each one stays down until the ROM has scanned its key column 24 times, then stays up for 24 scans.
 
 Tab then a key types its shifted legend. Some legends also have a host key that sends the pair:
@@ -128,7 +137,7 @@ Tab then a key types its shifted legend. Some legends also have a host key that 
 | DEL | SHIFT, ◄ | Delete |
 | INS | SHIFT, ► | Insert |
 | CA, π, √ | SHIFT, CL / ↓ / ↑ | — |
-| ? : , @ ; ^ | SHIFT, / \* - = + SPACE | — |
+| ? : , @ ; ^ | SHIFT, / \* - = + SPACE | `?` `:` `,` `@` `;` `^` |
 
 ## Reference
 

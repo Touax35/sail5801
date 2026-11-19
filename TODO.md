@@ -5,6 +5,4 @@
   * hexa value for each instruction
 
 - interface:
-  * print key mapping on screen
-  * type ? : , @ ; ^ from the host characters
   * when sail quit, SDL must be notify and a modal quit window must be display

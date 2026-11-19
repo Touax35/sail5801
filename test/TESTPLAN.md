@@ -36,7 +36,7 @@ No test runs with `VEJ_ON_INTERRUPT_VECTORS=1`. To add one, make a directory `ca
 | Timer count | The model does not count TM, so it never requests IR1. `doc/` has no description of the count. |
 | Interrupts | `interrupt.lht` follows Chapter 2, section 2-3-2, which is not yet in `doc/`. Not tested: a request that arrives during a program, and MI from the LH5810. |
 | PC-1500 address decoder, LH5810 | The runner uses a flat memory. |
-| PC-1500 emulator (keyboard, ON/BREAK, ALL RESET) | Needs the ROM and a window. Checked by hand only. |
+| PC-1500 emulator (keyboard, mouse, ON/BREAK, ALL RESET, window drawing) | Needs the ROM and a window. Checked by hand only. |
 | Trace comparison with PockEmul (`LOG_LEVEL_ALL=1`) | Needs a reference trace and a ROM. |
 
 To close the first lines of this table, add the missing parts of the manual to `doc/`: the status flag rules, the timing table, the figures of the shift instructions, and the interrupt description.

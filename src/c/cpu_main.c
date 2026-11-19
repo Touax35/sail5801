@@ -139,6 +139,12 @@ static int char_to_tap_actions(unsigned char c, int out[2])
         case '&': out[1] = PC1500_F6; return 2;
         case '>': out[1] = PC1500_RIGHTPAREN; return 2;
         case '<': out[1] = PC1500_LEFTPAREN; return 2;
+        case '?': out[1] = PC1500_SLASH; return 2;
+        case ':': out[1] = PC1500_ASTERISK; return 2;
+        case ',': out[1] = PC1500_MINUS; return 2;
+        case ';': out[1] = PC1500_PLUS; return 2;
+        case '@': out[1] = PC1500_EQUALS; return 2;
+        case '^': out[1] = PC1500_SPACE; return 2;
     }
     return 0;
 }
