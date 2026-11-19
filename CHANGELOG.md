@@ -21,6 +21,9 @@
 
 ### Corrections to the C code
 
+- New key mapping (see "Emulator keys" in `README.md`). Several keys can be down at the same time, a key stays down until its host key is released, and the IN port drives each strobed column (`src/c/pc1500_keys.c`). Before, only one key was kept and any other SDL event released it. `lh5801_key_matrix()` is removed.
+- Digits and punctuation follow the host keyboard layout and are sent as queued taps, with SHIFT first when the PC-1500 needs it.
+- When a binary image is loaded (`-b`), the first key sent is DEL, to unlock the model.
 - `sprintf_hex_c` wrote the text into the 1-byte string that Sail allocates. It now reallocates the string to the necessary size.
 - The JSON file functions accept a file that cannot be opened.
 - The emulator stops with a message when SDL cannot create the window, the renderer or the thread.

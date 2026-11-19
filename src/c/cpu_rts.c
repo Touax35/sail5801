@@ -10,6 +10,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #include "cJSON.h"
 #include <SDL3/SDL.h>
 #include "cpu_main.h"
+#include "pc1500_keys.h"
 
 extern AppState state;
 
@@ -33,9 +34,10 @@ static void pc1500_display_write(uint64_t addr, uint64_t byte)
   }
 }
 
+/* pa is the LH5810 DDA register: a bit set drives that key column. */
 static uint64_t pc1500_in_read(uint64_t pa)
 {
-  return lh5801_key_matrix(state.key_matrix, pa);
+  return keys_scan(pa);
 }
 
 void lh5801_bind_pc1500(void)

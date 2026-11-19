@@ -63,46 +63,6 @@ unit display_write_c(uint64_t addr, uint64_t byte)
   return UNIT;
 }
 
-/*
-PA/IN   0        1       2      3    4        5    6    7
-0       "2",     "5",    "8",   "H", "SHIFT", "Y", "N", "UP",
-1       ".",     "-",    "OFF", "S", "F1",    "W", "X", "UPDOWN",
-2       "1",     "4",    "7",   "J", "F5",    "U", "M", "0",
-3       ")",     "L",    "0",   "K", "F6",    "I", "(", "ENTER",
-4       "+",     "*",    "/",   "D", "F2",    "E", "C", "RCL",
-5       "=",     "LEFT", "P",   "F", "F3",    "R", "V", "^",
-6       "RIGHT", "MODE", "CL",  "A", "DEF",   "Q", "Z", "SML",
-7       "3",     "6",    "9",   "G", "F4",    "T", "B", "DOWN",
-*/
-uint64_t lh5801_key_matrix(uint64_t key, uint64_t PA)
-{
-  uint64_t pa;
-
-  if (key == 0x100)
-    return 0xFF;
-  else if (PA == 0xFF)
-    return 0xFF & ~(1 << (key & 0x07));
-  else
-    {
-      switch (PA)
-        {
-        case 0x01: pa = 0x00; break;
-        case 0x02: pa = 0x10; break;
-        case 0x04: pa = 0x20; break;
-        case 0x08: pa = 0x30; break;
-        case 0x10: pa = 0x40; break;
-        case 0x20: pa = 0x50; break;
-        case 0x40: pa = 0x60; break;
-        case 0x80: pa = 0x70; break;
-        default:
-          return 0xFF;
-        }
-      if ((key & 0xF0) == pa)
-        return 0xFF & ~(1 << (key & 0x07));
-      return 0xFF;
-    }
-}
-
 uint64_t IN_port_read_c(uint64_t PA)
 {
   if (in_hook)

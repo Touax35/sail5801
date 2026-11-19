@@ -40,14 +40,14 @@ make run V_REGISTER=1      # the same with the V register
 make help
 ```
 
-`make run` needs a PC-1500 ROM in `etc/PC-1500.ROM` (or `ROM_FILE=path`).
+`make run` needs a PC-1500 ROM in `etc/PC-1500.ROM` (or `ROM_FILE=path`). The keys of the emulator are in [Emulator keys](#emulator-keys).
 
 ## Contents
 
 | Path | Contents |
 |---|---|
 | `src/sail/` | The Sail model. `cpu.sail` is the CPU, `list.sail` prints the instruction table. |
-| `src/c/` | C support code and the SDL3 PC-1500 emulator (`cpu_main.c`). |
+| `src/c/` | C support code and the SDL3 PC-1500 emulator: `cpu_main.c` (window, host key mapping), `pc1500_keys.c` (keyboard matrix and tap queue). |
 | `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`). uCsim and the tests use it. |
 | `doc/` | The instruction descriptions of the Sharp manual, transcribed. |
 | `ISA/` | The instruction tables, one for each combination of `V_REGISTER` and `NEW_MNEMONICS`. |
@@ -57,25 +57,72 @@ make help
 
 - `HLT` and `OFF` run as `NOP`. The halt state and the BF flip-flop are not in the model.
 - The timer does not count, and only the timer interrupt request is served.
+- The emulator has no ON/BREAK key and no ALL RESET: they need the PB7 input of the LH5810 and the MI interrupt, which are not in the model.
 - The manual calls this instruction `EOR` (exclusive OR). The disassembler uses the manual name.
 
 `test/TESTPLAN.md` lists what the tests do not verify.
 
 ## Emulator keys
 
-| Host key | PC-1500 key |
-|---|---|
-| F1 to F6 | F1 to F6 |
-| Arrow keys | Arrow keys |
-| Return | ENTER |
-| Caps Lock | SML |
-| Backspace | CL |
-| Tab | MODE |
-| Escape | OFF |
-| Left Ctrl | DEF |
-| Left Cmd / Windows | RCL |
-| Left Alt / Option | SHIFT |
-| `^` | Up/down arrow key |
+The diagram follows the layout of the PC-1500 keyboard. In each key: top right, the shifted legend; middle, the PC-1500 key; bottom, the host key. An empty bottom line means that the host key is the same as the PC-1500 key. `⇧` is host Shift, `⌫` is Backspace, and `—` means that there is no host key.
+
+```text
+                ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐                                                ┌───────┐ ┌──────┐ ┌───────┐
+                │   ! │ │   " │ │   # │ │   $ │ │   % │ │   & │                                                │       │ │      │ │ BREAK │
+                │  F1 │ │  F2 │ │  F3 │ │  F4 │ │  F5 │ │  F6 │                                                │ SHIFT │ │ OFF  │ │   ON  │
+                │     │ │     │ │     │ │     │ │     │ │     │                                                │  Tab  │ │ ⇧F12 │ │   —   │
+                └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘                                                └───────┘ └──────┘ └───────┘
+┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐    ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐
+│     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │    │      │ │      │ │      │ │    ? │ │   CA │
+│ DEF │ │  Q  │ │  W  │ │  E  │ │  R  │ │  T  │ │  Y  │ │  U  │ │  I  │ │  O  │ │  P  │    │  7   │ │  8   │ │  9   │ │  /   │ │  CL  │
+│  F9 │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │    │      │ │      │ │      │ │      │ │  F7  │
+└─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘    └──────┘ └──────┘ └──────┘ └──────┘ └──────┘
+      ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐              ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐
+      │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │              │      │ │      │ │      │ │    : │ │      │
+      │  A  │ │  S  │ │  D  │ │  F  │ │  G  │ │  H  │ │  J  │ │  K  │ │  L  │              │  4   │ │  5   │ │  6   │ │  *   │ │ MODE │
+      │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │              │      │ │      │ │      │ │      │ │  F8  │
+      └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘              └──────┘ └──────┘ └──────┘ └──────┘ └──────┘
+         ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐           ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐
+         │     │ │     │ │     │ │     │ │     │ │     │ │     │ │   < │ │   > │           │      │ │      │ │      │ │    , │ │  DEL │
+         │  Z  │ │  X  │ │  C  │ │  V  │ │  B  │ │  N  │ │  M  │ │  (  │ │  )  │           │  1   │ │  2   │ │  3   │ │  -   │ │  ◄   │
+         │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │           │      │ │      │ │      │ │      │ │ ← ⌫  │
+         └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘           └──────┘ └──────┘ └──────┘ └──────┘ └──────┘
+┌─────┐ ┌──────┐ ┌─────┐ ┌───────────────┐ ┌─────┐ ┌─────┐ ┌────────┐                      ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐
+│     │ │      │ │     │ │             ^ │ │   π │ │   √ │ │        │                      │      │ │      │ │    @ │ │    ; │ │  INS │
+│ SML │ │  ⇕   │ │ RCL │ │     SPACE     │ │  ↓  │ │  ↑  │ │ ENTER  │                      │  0   │ │  .   │ │  =   │ │  +   │ │  ►   │
+│ F10 │ │ ⇧F10 │ │ F11 │ │               │ │     │ │     │ │ Return │                      │      │ │      │ │      │ │      │ │  →   │
+└─────┘ └──────┘ └─────┘ └───────────────┘ └─────┘ └─────┘ └────────┘                      └──────┘ └──────┘ └──────┘ └──────┘ └──────┘
+```
+
+### How the keys are sent
+
+- **Held keys.** Letters, keypad digits, arrows, F1 to F11, Return, Space and Backspace hold the PC-1500 key while the host key is down. Several keys can be down at the same time.
+- **Typed characters.** Digits and `. - * / + = ( ) ! " # $ % & < >` come from the text of the host keyboard layout (`SDL_EVENT_TEXT_INPUT`), so they follow AZERTY, QWERTZ and other layouts. Each character is sent as the PC-1500 key, or as SHIFT then the key when the PC-1500 needs SHIFT (`!` is SHIFT, F1).
+- **Host Shift** is only a modifier. It is never sent as the PC-1500 SHIFT key; Tab is the PC-1500 SHIFT key.
+- **Taps are queued.** A tap holds its key until the ROM has strobed the key column 24 times, then releases it for 24 strobes. The queue follows the emulated speed and waits while the ROM does not scan the keyboard.
+
+### Shifted legends
+
+Tab then the key always types the shifted legend. Some legends also have a host key that sends the pair in one press.
+
+| PC-1500 | PC-1500 keys | Host key |
+|---|---|---|
+| ! " # $ % & | SHIFT, F1 to F6 | `!` `"` `#` `$` `%` `&` |
+| < > | SHIFT, ( ) | `<` `>` |
+| DEL | SHIFT, ◄ | Delete |
+| INS | SHIFT, ► | Insert |
+| CA | SHIFT, CL | Tab, F7 |
+| π | SHIFT, ↓ | Tab, Down |
+| √ | SHIFT, ↑ | Tab, Up |
+| ? : , @ ; ^ | SHIFT, / \* - = + SPACE | Tab, then the key. The host characters are not mapped. |
+
+### Start with the ROM
+
+When the command line loads a binary image (`-b`, as `make run` does with the ROM), the first key sent is DEL. It unlocks the model.
+
+### Code
+
+`src/c/cpu_main.c` contains the mapping (`kKeyMap[]`, `char_to_tap_actions()`). `src/c/pc1500_keys.c` contains the keyboard matrix and the tap queue, which the IN port reads.
 
 ## Reference
 

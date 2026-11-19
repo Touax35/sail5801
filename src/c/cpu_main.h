@@ -6,7 +6,6 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 
 typedef struct {
     uint64_t display_buffer[160];
-    uint64_t key_matrix;
     FILE *json_file;
     cJSON *json;
     char line[1024];
