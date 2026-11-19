@@ -56,21 +56,21 @@ make help
 ## Known differences from the manual
 
 - `HLT` and `OFF` run as `NOP`. The halt state and the BF flip-flop are not in the model.
-- The timer does not count, and only the timer interrupt request is served.
-- The emulator has no ON/BREAK key and no ALL RESET: they need the PB7 input of the LH5810 and the MI interrupt, which are not in the model.
+- The timer does not count, so it never requests an interrupt (IR1). The non-maskable (IR0), timer (IR1) and maskable (IR2) requests are served as in Chapter 2, section 2-3-2.
+- The emulator has no ALL RESET key.
 - The manual calls this instruction `EOR` (exclusive OR). The disassembler uses the manual name.
 
 `test/TESTPLAN.md` lists what the tests do not verify.
 
 ## Emulator keys
 
-The diagram follows the layout of the PC-1500 keyboard. In each key: top right, the shifted legend; middle, the PC-1500 key; bottom, the host key. An empty bottom line means that the host key is the same as the PC-1500 key. `⇧` is host Shift, `⌫` is Backspace, and `—` means that there is no host key.
+The diagram follows the layout of the PC-1500 keyboard. In each key: top right, the shifted legend; middle, the PC-1500 key; bottom, the host key. An empty bottom line means that the host key is the same as the PC-1500 key. `⇧` is host Shift, `⌫` is Backspace.
 
 ```text
                 ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐                                                ┌───────┐ ┌──────┐ ┌───────┐
                 │   ! │ │   " │ │   # │ │   $ │ │   % │ │   & │                                                │       │ │      │ │ BREAK │
                 │  F1 │ │  F2 │ │  F3 │ │  F4 │ │  F5 │ │  F6 │                                                │ SHIFT │ │ OFF  │ │   ON  │
-                │     │ │     │ │     │ │     │ │     │ │     │                                                │  Tab  │ │ ⇧F12 │ │   —   │
+                │     │ │     │ │     │ │     │ │     │ │     │                                                │  Tab  │ │ ⇧F12 │ │  F12  │
                 └─────┘ └─────┘ └─────┘ └─────┘ └─────┘ └─────┘                                                └───────┘ └──────┘ └───────┘
 ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐    ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐
 │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │ │     │    │      │ │      │ │      │ │    ? │ │   CA │
@@ -98,6 +98,7 @@ The diagram follows the layout of the PC-1500 keyboard. In each key: top right, 
 
 - **Held keys.** Letters, keypad digits, arrows, F1 to F11, Return, Space and Backspace hold the PC-1500 key while the host key is down. Several keys can be down at the same time.
 - **Typed characters.** Digits and `. - * / + = ( ) ! " # $ % & < >` come from the text of the host keyboard layout (`SDL_EVENT_TEXT_INPUT`), so they follow AZERTY, QWERTZ and other layouts. Each character is sent as the PC-1500 key, or as SHIFT then the key when the PC-1500 needs SHIFT (`!` is SHIFT, F1).
+- **ON/BREAK (F12)** is outside the key matrix. While F12 is down, the ON key level is on PB7 of the LH5810. The ROM reads it to stop a running program (`BREAK IN <line>`).
 - **Host Shift** is only a modifier. It is never sent as the PC-1500 SHIFT key; Tab is the PC-1500 SHIFT key.
 - **Taps are queued.** A tap holds its key until the ROM has strobed the key column 24 times, then releases it for 24 strobes. The queue follows the emulated speed and waits while the ROM does not scan the keyboard.
 
@@ -118,7 +119,7 @@ Tab then the key always types the shifted legend. Some legends also have a host 
 
 ### Start with the ROM
 
-When the command line loads a binary image (`-b`, as `make run` does with the ROM), the first key sent is DEL. It unlocks the model.
+After a cold start the ROM shows `NEW0?:CHECK`. Press ON (F12), then DEL (Delete), to clear it and get the prompt.
 
 ### Code
 

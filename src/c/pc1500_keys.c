@@ -8,6 +8,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #include "pc1500_keys.h"
 
 static _Atomic uint64_t held;
+static _Atomic int on_level;
 
 /* Single producer (host thread), single consumer (emulator thread). */
 static uint8_t queue[KEYS_QUEUE_SIZE];
@@ -23,6 +24,7 @@ static int tap_count;
 void keys_reset(void)
 {
   atomic_store(&held, 0);
+  atomic_store(&on_level, 0);
   atomic_store(&q_head, 0);
   atomic_store(&q_tail, 0);
   tap_phase = TAP_IDLE;
@@ -51,6 +53,16 @@ int keys_tap(const int *codes, int n)
     queue[(tail + i) & (KEYS_QUEUE_SIZE - 1)] = (uint8_t)codes[i];
   atomic_store_explicit(&q_tail, tail + n, memory_order_release);
   return 1;
+}
+
+void keys_set_on(int level)
+{
+  atomic_store(&on_level, level ? 1 : 0);
+}
+
+int keys_on(void)
+{
+  return atomic_load(&on_level);
 }
 
 uint64_t keys_matrix_value(uint64_t mask, uint64_t strobe)

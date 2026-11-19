@@ -52,6 +52,9 @@ val mem_init : unit -> unit
 val lh5810_init : unit -> unit
 val lh5810_read : bits(4) -> bits(8)
 val lh5810_write : (bits(4), bits(8)) -> unit
+val lh5810_reset : unit -> unit
+val lh5810_update_int : unit -> unit
+val lh5810_set_pb7 : bits(1) -> unit
 
 val inst_read : int -> bits(8)
 val addr_buf_read : mode_e -> unit

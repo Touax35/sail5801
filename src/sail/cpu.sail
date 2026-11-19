@@ -68,23 +68,41 @@ val cpu_run : int -> unit
 val main : unit -> unit
 val interrupt : bits(4) -> unit
 
+// Push T, reset IE, push PC, and jump through the vector at vh (high
+// byte) and vh + 1 (low byte). The three interrupts use this sequence.
+val interrupt_enter : bits(16) -> unit
+function interrupt_enter(vh) = {
+    let t : bits(8) = 0b000 @ cpu.T[H] @ cpu.T[V] @ cpu.T[Z] @ cpu.T[IE] @ cpu.T[C];
+    bus_write(ME0, cpu.S, t);
+    cpu.S = sub16(cpu.S, 0x01);
+    reset_IE();
+    bus_write(ME0, cpu.S, cpu.PC[7..0]);
+    cpu.S = sub16(cpu.S, 0x01);
+    bus_write(ME0, cpu.S, cpu.PC[15..8]);
+    cpu.S = sub16(cpu.S, 0x01);
+    cpu.PC = bus_read(ME0, vh) @ bus_read(ME0, vh + 0x0001);
+}
+
+// IR0 non-maskable (FFFC), IR1 timer (FFFA), IR2 maskable (FFF8), in
+// this order of priority. IE gates IR1 and IR2 only. The flipflop of the
+// interrupt that is served is reset.
 function interrupt(ir) = {
-    let ir1 : bits(4) = (ir & 0x2);
-    if ((ir1 == 0x2) & (cpu.T[IE] == 0b1)) then {
-		// Timer Interrupt Routine
-        let t : bits(8) = 0b000 @ cpu.T[H] @ cpu.T[V] @ cpu.T[Z] @ cpu.T[IE] @ cpu.T[C];
-        bus_write(ME0, cpu.S, t);
-        cpu.S = sub16(cpu.S, 0x01);
-        reset_IE();
-        bus_write(ME0, cpu.S, cpu.PC[7..0]);
-        cpu.S = sub16(cpu.S, 0x01);
-        bus_write(ME0, cpu.S, cpu.PC[15..8]);
-        cpu.S = sub16(cpu.S, 0x01);
-        cpu.PC = bus_read(ME0, 0xFFFA) @ bus_read(ME0, 0xFFFB);
+    if ir[0] == 0b1 then {
+        cpu.IR[0] = 0b0;
+        interrupt_enter(0xFFFC);
+    } else if (ir[1] == 0b1) & (cpu.T[IE] == 0b1) then {
+        cpu.IR[1] = 0b0;
+        interrupt_enter(0xFFFA);
+    } else if (ir[2] == 0b1) & (cpu.T[IE] == 0b1) then {
+        cpu.IR[2] = 0b0;
+        interrupt_enter(0xFFF8);
     };
 }
 
 val SDL_Delay = pure { _: "SDL_Delay_c" } : unit -> unit
+// Host inputs of the standalone emulator, read once per instruction:
+// bit 0 = ON/BREAK key level (LH5810 PB7).
+val host_poll_c = impure { _: "host_poll_c" } : unit -> bits(8)
 
 // One instruction. Returns the cycle count, 0 for an illegal opcode,
 // and a negative value when decode fails. Hosts such as uCsim call this
@@ -180,6 +198,8 @@ $else // not LOG_LEVEL_ALL
 
         while cont do {
             SDL_Delay();
+            let host : bits(8) = host_poll_c();
+            lh5810_set_pb7(host[0]);
             let c : int = fetch_decode_execute();
             // Illegal opcodes return 0 and are skipped, matching the
             // previous emulator loop. Only a failed decode stops the run.
@@ -203,6 +223,7 @@ function main() = {
     open_json_file("pockemul.json");
     cpu_init();
     mem_init();
+    lh5810_reset();
     cpu.PC = bus_read(ME0, 0xFFFE) @ bus_read(ME0, 0xFFFF);
     cpu_run(16777216);  // (0x0000000001000000);
     print("Info: (main.sail) lh5801 quitting\n");

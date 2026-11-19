@@ -23,7 +23,14 @@
 
 - New key mapping (see "Emulator keys" in `README.md`). Several keys can be down at the same time, a key stays down until its host key is released, and the IN port drives each strobed column (`src/c/pc1500_keys.c`). Before, only one key was kept and any other SDL event released it. `lh5801_key_matrix()` is removed.
 - Digits and punctuation follow the host keyboard layout and are sent as queued taps, with SHIFT first when the PC-1500 needs it.
-- When a binary image is loaded (`-b`), the first key sent is DEL, to unlock the model.
+- F12 is the ON/BREAK key. Its level is the PB7 input of the LH5810: a running BASIC program stops with `BREAK IN <line>`.
+
+### Interrupts
+
+- The three interrupt requests are served as in Chapter 2, section 2-3-2: IR0 (non-maskable, FFFC), then IR1 (timer, FFFA), then IR2 (maskable, FFF8). IE gates IR1 and IR2 only. The entry clears the flip-flop of the request that is served; before, IR1 stayed set.
+- `cpu_init` clears IR0 to IR2 and IE, as the RESET pin does.
+- LH5810: MSK, IF and DDB registers. A rising edge of PB7 (input mode) sets IF1. The INT output, the OR of IF AND MSK, sets IR2 on its rising edge (the LH5810 INT drives MI on the PC-1500). Reading MSK gives the PB7 level in bit 5.
+- `test/cases/interrupt.lht`: priority, IE gating, stack frame and vectors.
 - `sprintf_hex_c` wrote the text into the 1-byte string that Sail allocates. It now reallocates the string to the necessary size.
 - The JSON file functions accept a file that cannot be opened.
 - The emulator stops with a message when SDL cannot create the window, the renderer or the thread.

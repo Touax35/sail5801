@@ -20,6 +20,9 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
    6       "RIGHT", "MODE", "CL",  "A", "DEF",   "Q", "Z", "SML",
    7       "3",     "6",    "9",   "G", "F4",    "T", "B", "DOWN",
 
+   The ON/BREAK key is not in the matrix: it is a level that the
+   emulator reads once per instruction and puts on LH5810 PB7.
+
    Two sources are ORed:
    - held keys, pressed and released by the host key events;
    - a tap queue: each entry is pressed until the ROM has strobed its
@@ -51,9 +54,11 @@ void keys_release(int code);
 /* Queue the codes as taps, in order. Returns 0 if the queue is full
    (then nothing is queued). */
 int keys_tap(const int *codes, int n);
+void keys_set_on(int level);        /* ON/BREAK key: 1 while down */
 
 /* Emulator thread. */
 uint64_t keys_scan(uint64_t strobe);   /* value of the IN port */
+int keys_on(void);
 
 /* IN port value for a key mask and the PA strobe lines. A strobe bit set
    drives that column. Each pressed key of a driven column pulls its IN

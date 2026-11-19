@@ -1,0 +1,76 @@
+# Interrupt acknowledgement.
+# Reference: Technical_Reference_Manuals/Chapter_2_LH5801_Complete.md,
+# "Interrupt Processing Sequences" (section 2-3).
+#
+# The request flipflops are set with "reg IR=...": bit 0 = IR0 (NMI),
+# bit 1 = IR1 (timer), bit 2 = IR2 (MI). An acknowledged request is served
+# before the next instruction fetch:
+#   T -> (S), S-1 -> S, 0 -> IE, 0 -> IRn, PL -> (S), S-1 -> S,
+#   PH -> (S), S-1 -> S, (vector) -> PH, (vector+1) -> PL
+# Each handler starts with a NOP (38), which the same step runs.
+# T is pushed with the IE value of the request, before 0 -> IE.
+
+test mi_taken_when_ie
+  reg PC=4000 S=7FFF T=02 IR=4
+  mem FFF8: 50 00
+  mem 5000: 38
+  step
+  expect IR=0 T.IE=0 S=7FFC PC=5001
+  expect mem 7FFF: 02
+  expect mem 7FFE: 00
+  expect mem 7FFD: 40
+end
+
+test mi_ignored_when_ie_off
+  reg PC=4000 S=7FFF IR=4
+  mem FFF8: 50 00
+  mem 4000: 38
+  step
+  expect PC=4001
+end
+
+test timer_before_mi
+  reg PC=4000 S=7FFF T=02 IR=6
+  mem FFF8: 50 00
+  mem FFFA: 60 00
+  mem 6000: 38
+  step
+  expect IR=4 T.IE=0 S=7FFC PC=6001
+  expect mem 7FFF: 02
+  expect mem 7FFE: 00
+  expect mem 7FFD: 40
+end
+
+test timer_vector
+  reg PC=4000 S=7FFF T=02 IR=2
+  mem FFFA: 60 00
+  mem 6000: 38
+  step
+  expect IR=0 T.IE=0 S=7FFC PC=6001
+  expect mem 7FFF: 02
+  expect mem 7FFE: 00
+  expect mem 7FFD: 40
+end
+
+test nmi_taken_when_ie_off
+  reg PC=4000 S=7FFF IR=1
+  mem FFFC: 70 00
+  mem 7000: 38
+  step
+  expect IR=0 S=7FFC PC=7001
+  expect mem 7FFF: 00
+  expect mem 7FFE: 00
+  expect mem 7FFD: 40
+end
+
+test nmi_before_timer
+  reg PC=4000 S=7FFF T=02 IR=3
+  mem FFFA: 60 00
+  mem FFFC: 70 00
+  mem 7000: 38
+  step
+  expect IR=2 T.IE=0 S=7FFC PC=7001
+  expect mem 7FFF: 02
+  expect mem 7FFE: 00
+  expect mem 7FFD: 40
+end

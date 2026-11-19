@@ -28,6 +28,10 @@ function cpu_init() = {
     cpu.PU = 0b0;
     cpu.PV = 0b0;
     cpu.DISP = 0b0;
+    // RESET also resets IE and the interrupt flipflops IR0 to IR2
+    // (Chapter 2, RESET pin).
+    cpu.IR = 0x0;
+    reset_IE();
 }
 
 // H

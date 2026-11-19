@@ -46,3 +46,9 @@ unit SDL_Delay_c(unit u)
   (void)u;
   return UNIT;
 }
+
+uint64_t host_poll_c(unit u)
+{
+  (void)u;
+  return 0;
+}

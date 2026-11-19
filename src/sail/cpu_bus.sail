@@ -239,9 +239,44 @@ function chip_select(me, addr) = {
     cs;
 }
 
+// Interrupt control (lh5810.pdf; register codes as in T5810/src/LH5810_pkg.vhd).
+// IF0 is set by a rising edge of IRQ, IF1 by a rising edge of PB7 when PB7
+// is an input (DDB7 = 0). The flags are set whatever MSK; MSK gates only
+// INT. On the PC-1500, INT drives the MI input of the LH5801: a rising
+// edge of INT sets the flipflop IR2.
+function lh5810_update_int() = {
+    let int_now : bits(1) = if (pc1500_io.IF[3..0] & pc1500_io.MSK[3..0]) != 0x0 then 0b1 else 0b0;
+    if (int_now == 0b1) & (pc1500_io.INT == 0b0) then {
+        cpu.IR[2] = 0b1;
+    };
+    pc1500_io.INT = int_now;
+}
+
+function lh5810_set_pb7(level) = {
+    if (level == 0b1) & (pc1500_io.PB7 == 0b0) & (pc1500_io.DDB[7] == 0b0) then {
+        pc1500_io.IF[1] = 0b1;
+    };
+    pc1500_io.PB7 = level;
+    lh5810_update_int();
+}
+
+function lh5810_reset() = {
+    pc1500_io.MSK = 0x00;
+    pc1500_io.IF = 0x00;
+    pc1500_io.DDB = 0x00;
+    pc1500_io.PB7 = 0b0;
+    pc1500_io.INT = 0b0;
+}
+
 function lh5810_write(rs, data) = {
     match rs {
+        0b1010 => { pc1500_io.MSK = 0x0 @ data[3..0]; lh5810_update_int() }, // MSK register
+        0b1011 => { // IF register: IF0 and IF1 are written, RD and TD are read-only
+            pc1500_io.IF = pc1500_io.IF[7..2] @ data[1..0];
+            lh5810_update_int()
+        },
         0b1100 => pc1500_io.DDA = data, // DDA register, direction of the PA port
+        0b1101 => pc1500_io.DDB = data, // DDB register, direction of the PB port
         0b1000 => pc1500_io.OPC = data, // PC port
         0b1111 => pc1500_io.OPB = data, // PB port
         0b1110 => pc1500_io.OPA = data, // PA port
@@ -252,9 +287,18 @@ function lh5810_write(rs, data) = {
 function lh5810_read(rs) = {
     var data : bits(8) = 0xFF; 
     match rs {
+        // High nibble: the live inputs CL1, SD1, PB7 and IRQ (CL1, SD1 and IRQ are 0 here).
+        0b1010 => data = 0b00 @ pc1500_io.PB7 @ 0b0 @ pc1500_io.MSK[3..0], // MSK register
+        0b1011 => data = 0x0 @ pc1500_io.IF[3..0], // IF register
         0b1100 => data = pc1500_io.DDA, // DDA register, direction of the PA port
+        0b1101 => data = pc1500_io.DDB, // DDB register, direction of the PB port
         0b1000 => data = pc1500_io.OPC, // PC port
-        0b1111 => data = pc1500_io.OPB, // PB port
+        0b1111 => { // PB port: PB7 is the ON key when it is an input
+            if pc1500_io.DDB[7] == 0b0 then {
+                pc1500_io.OPB[7] = pc1500_io.PB7;
+            };
+            data = pc1500_io.OPB
+        },
         0b1110 => data = pc1500_io.OPA, // PA port
         _ => data = mem_read_c(0b1, 0xF00 @ rs), // TODO: real registers 
     };

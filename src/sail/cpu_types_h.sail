@@ -173,6 +173,8 @@ struct lh5810_state = {
     OPB : bits(8), // OPB register
     OPC : bits(8), // OPC register
     F : bits(8), // F register
+    PB7 : bits(1), // level of the PB7 input pin (the ON key on the PC-1500)
+    INT : bits(1), // INT output, active high here: OR of (IF & MSK)
 }
 
 register pc1500_io : lh5810_state

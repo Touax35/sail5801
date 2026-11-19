@@ -34,7 +34,6 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #include <SDL3/SDL_main.h>
 
 #include <stdio.h>
-#include <string.h>
 #include "cpu_rts.h"
 #include "cpu_sail.h"
 #include "cpu_main.h"
@@ -47,13 +46,14 @@ Keyboard. See "Emulator keys" in README.md.
 
 Host keys with a fixed place (letters, keypad digits, arrows, F1-F11,
 Enter, Space, Backspace) are held keys: the PC-1500 key is down while the
-host key is down. Digits and punctuation come from SDL_EVENT_TEXT_INPUT,
+host key is down. F12 is ON/BREAK, held the same way but outside the
+matrix: its level goes to LH5810 PB7. Digits and punctuation come from SDL_EVENT_TEXT_INPUT,
 so they follow the host keyboard layout; each character becomes a tap
 sequence (SHIFT then the key when the PC-1500 needs SHIFT). Host Shift is
 only a modifier: it is never sent as the PC-1500 SHIFT key.
 */
 
-enum key_action { KA_HELD, KA_TAP };
+enum key_action { KA_HELD, KA_TAP, KA_ON };
 
 typedef struct {
     SDL_Keycode key;
@@ -68,12 +68,10 @@ typedef struct {
 #define TAP1(k, m, a)    { k, m, KA_TAP, { a, 0 }, 1 }
 #define TAP2(k, m, a, b) { k, m, KA_TAP, { a, b }, 2 }
 
-/* PC-1500 DEL is SHIFT then the left arrow; INS is SHIFT then the right one. */
-static const int kDel[2] = { PC1500_SHIFT, PC1500_LEFT };
-
 /* The first entry that matches wins: entries with a modifier come first. */
 static const KeyMapEntry kKeyMap[] = {
     TAP1(SDLK_F12, SDL_KMOD_SHIFT, PC1500_OFF),
+    { SDLK_F12, 0, KA_ON, { 0, 0 }, 0 },   /* ON/BREAK, outside the matrix */
     HELD_M(SDLK_F10, SDL_KMOD_SHIFT, PC1500_UPDOWN),
 
     HELD(SDLK_F1, PC1500_F1), HELD(SDLK_F2, PC1500_F2), HELD(SDLK_F3, PC1500_F3),
@@ -148,6 +146,8 @@ static int char_to_tap_actions(unsigned char c, int out[2])
 static int held_by_scancode[SDL_SCANCODE_COUNT];
 /* The last key-down was a mapped key: the text it makes is not typed again. */
 static bool text_consumed;
+/* F12 pressed ON: its key-up releases ON. */
+static bool f12_is_on;
 
 static const KeyMapEntry *find_key(SDL_Keycode key, SDL_Keymod mod)
 {
@@ -186,6 +186,10 @@ static void handle_key_down_input(const SDL_KeyboardEvent *ev)
         case KA_TAP:
             keys_tap(e->codes, e->n);
             break;
+        case KA_ON:
+            f12_is_on = true;
+            keys_set_on(1);
+            break;
     }
 }
 
@@ -195,6 +199,10 @@ static void handle_key_up_input(const SDL_KeyboardEvent *ev)
     if (code >= 0) {
         keys_release(code);
         held_by_scancode[ev->scancode] = -1;
+    }
+    if (ev->key == SDLK_F12 && f12_is_on) {
+        f12_is_on = false;
+        keys_set_on(0);
     }
 }
 
@@ -210,17 +218,6 @@ static void handle_text_input(const char *text)
         if (n > 0)
             keys_tap(codes, n);
     }
-}
-
-/* Non-zero when the command line loads a binary image (-b, --binary),
-   as "make run" does with the ROM. */
-static int loads_binary(int argc, char *argv[])
-{
-    for (int i = 1; i < argc; i++) {
-        if (!strncmp(argv[i], "-b", 2) || !strncmp(argv[i], "--binary", 8))
-            return 1;
-    }
-    return 0;
 }
 
 // Function to render a red square at a given position
@@ -317,10 +314,6 @@ int main(int argc, char *argv[])
     state.json_file = NULL;
     keys_reset();
     for (int i = 0; i < SDL_SCANCODE_COUNT; i++) held_by_scancode[i] = -1;
-    /* The first key of a ROM run is DEL: it unlocks the model. The tap
-       waits in the queue until the ROM scans the keyboard. */
-    if (loads_binary(argc, argv))
-        keys_tap(kDel, 2);
     for(int i = 0; i < 160; i++) {state.display_buffer[i] = 0;}
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
