@@ -22,6 +22,8 @@
 - Characters typed on the host follow its keyboard layout. Those that need SHIFT on the PC-1500 (`! " # $ % & < > ? : , ; @ ^`) are sent as SHIFT, then the key that carries them.
 - F12 is the ON/BREAK key, on PB7 of the LH5810. A running BASIC program stops with `BREAK IN <line>`.
 - Ctrl+F12 is the ALL RESET switch. The CPU resets as the RESET pin does (IE, IR0 to IR2, PU and PV reset, P loaded from FFFE and FFFF; the other registers are kept). All the LH5810 registers go to 0. The memory is kept.
+- Optional CE-155 8 KB RAM module: `--ce155`, or `make run CE155=1`. The PC-1500 decode then also maps RAM at 3800H-3FFFH and 4800H-5FFFH (S1 to S3). Off by default.
+- `--load ADDR,FILE`, or `make run LOAD=ADDR,FILE`: writes FILE into memory before the first instruction. The new host hook `host_mem_ready_c` is called by `main` right after `mem_init`, so the contents are not overwritten, and the ROM's cold start and ALL RESET keep them. Sail's `-b` loads before `mem_init` and is only good for the ROM.
 - LH5810: MSK, IF and DDB registers. A rising edge of PB7 in input mode sets IF1. The INT output (IF AND MSK) drives the MI input of the CPU.
 - The window shows the whole calculator, laid out after photos of a real PC-1500. Before, it showed red dots and one line of debug text on black.
   - The LCD has the photos' colours, dot pitch and annunciator places. The dots sit on whole screen pixels, so all dots and gaps are equal at any size. The matrix shows 7 rows, as the glass has; row 8 of the display memory is not drawn.

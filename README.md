@@ -48,7 +48,7 @@ make help
 | Path | Contents |
 |---|---|
 | `src/sail/` | The Sail model. `cpu.sail` is the CPU, `list.sail` prints the instruction table. |
-| `src/c/` | The SDL3 PC-1500 emulator: `cpu_main.c` (window, events, host key mapping), `pc1500_view.c` (drawing of the display and the keyboard), `pc1500_font.c` (TrueType text, with the vendored `stb_truetype.h`, public domain or MIT), `pc1500_keys.c` (key matrix, tap queue, ON and ALL RESET), `cpu_rts.c` (hooks between the model and the emulator). |
+| `src/c/` | The SDL3 PC-1500 emulator: `cpu_main.c` (window, events, host key mapping, the `--ce155` and `--load` options), `pc1500_view.c` (drawing of the display and the keyboard), `pc1500_font.c` (TrueType text, with the vendored `stb_truetype.h`, public domain or MIT), `pc1500_keys.c` (key matrix, tap queue, ON and ALL RESET), `cpu_rts.c` (hooks between the model and the emulator). |
 | `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`), and the stubs of the emulator's host functions (`rts_stub.c`). uCsim and the tests use it. See [uCsim interface](#ucsim-interface). |
 | `doc/` | The instruction descriptions of the Sharp manual, transcribed. |
 | `ISA/` | The instruction tables, one for each combination of `V_REGISTER` and `NEW_MNEMONICS`. |
@@ -74,7 +74,7 @@ make help
 | `lh5801_key_matrix` | `src/c/lh5801_hooks.h` | IN port value for uCsim's `KEY` register |
 
 - `lh5801_step` serves a pending interrupt request first (IR0, or IR1 and IR2 when IE is set), then runs the instruction at the vector. The cycles it returns are those of the instruction.
-- `rts_stub.c` stands in for the emulator's host functions. Its `host_poll_c` returns 0: no ON key, no ALL RESET.
+- `rts_stub.c` stands in for the emulator's host functions. Its `host_poll_c` returns 0: no ON key, no ALL RESET. Its `host_mem_ready_c` does nothing: uCsim loads its image itself.
 - The LH5810 is not reached in flat memory.
 
 After a change to these files or to the Sail model, rebuild uCsim (`make` in `git-mirror/build/sim/ucsim/src/sims/lh5801.src`) and run `./lh5801-regress.py --smoke` from the parent directory. `make test` does not build uCsim.
