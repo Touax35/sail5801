@@ -260,11 +260,20 @@ function lh5810_set_pb7(level) = {
     lh5810_update_int();
 }
 
+// RESET: all internal registers are 0, PA and PB are inputs (lh5810.pdf
+// section 3-4-4; T5810/src/LH5810.vhd). PB7 is the level of an input pin,
+// not a register: it is kept, so a key held during the reset does not make
+// a rising edge after it.
 function lh5810_reset() = {
+    pc1500_io.G = 0x00;
     pc1500_io.MSK = 0x00;
     pc1500_io.IF = 0x00;
+    pc1500_io.DDA = 0x00;
     pc1500_io.DDB = 0x00;
-    pc1500_io.PB7 = 0b0;
+    pc1500_io.OPA = 0x00;
+    pc1500_io.OPB = 0x00;
+    pc1500_io.OPC = 0x00;
+    pc1500_io.F = 0x00;
     pc1500_io.INT = 0b0;
 }
 

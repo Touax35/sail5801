@@ -104,6 +104,7 @@ If the model is wrong, write the correct expectation and add an `xfail` line wit
 | `cases/branch.lht`, `jump.lht` | `JMP`, `BCH`, the conditional branches, `LOP` |
 | `cases/stack.lht`, `subroutine.lht` | `PSH`, `POP`, `SJP`, `RTN`, `RTI`, `VEJ`, `VMJ`, the conditional vector jumps, `ADR` |
 | `cases/control.lht` | The flag and flip-flop instructions, `AM0`, `AM1`, `ITA`, `ATT`, `TTA`, `NOP`, `HLT`, `OFF` |
+| `cases/interrupt.lht` | Interrupt priority, IE gating, stack frame and vectors |
 | `cases/illegal.lht` | Opcodes that are never instructions |
 | `cases-strict/no_extension.lht` | V register opcodes and `VEJ` F8 to FE are illegal in the strict model |
 | `cases-v/v_register.lht` | The V register instructions |

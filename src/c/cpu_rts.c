@@ -40,11 +40,11 @@ static uint64_t pc1500_in_read(uint64_t pa)
   return keys_scan(pa);
 }
 
-/* bit 0: ON/BREAK key level (LH5810 PB7). */
+/* bit 0: ON/BREAK key level (LH5810 PB7); bit 1: ALL RESET request. */
 uint64_t host_poll_c(unit u)
 {
   (void)u;
-  return (uint64_t)keys_on();
+  return (uint64_t)keys_on() | ((uint64_t)keys_take_reset() << 1);
 }
 
 void lh5801_bind_pc1500(void)

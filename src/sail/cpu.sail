@@ -101,8 +101,23 @@ function interrupt(ir) = {
 
 val SDL_Delay = pure { _: "SDL_Delay_c" } : unit -> unit
 // Host inputs of the standalone emulator, read once per instruction:
-// bit 0 = ON/BREAK key level (LH5810 PB7).
+// bit 0 = ON/BREAK key level (LH5810 PB7), bit 1 = ALL RESET request.
 val host_poll_c = impure { _: "host_poll_c" } : unit -> bits(8)
+
+// ALL RESET of the PC-1500: the switch drives the RESET input of the CPU
+// and of the LH5810 (service manual, reset network).
+// CPU (Chapter 2, RESET pin): IE, IR0 to IR2, PU and PV are reset, and P is
+// loaded from FFFE (high) and FFFF (low). The other registers and the
+// memory keep their contents.
+val cpu_reset : unit -> unit
+function cpu_reset() = {
+    reset_IE();
+    cpu.IR = 0x0;
+    cpu.PU = 0b0;
+    cpu.PV = 0b0;
+    lh5810_reset();
+    cpu.PC = bus_read(ME0, 0xFFFE) @ bus_read(ME0, 0xFFFF);
+}
 
 // One instruction. Returns the cycle count, 0 for an illegal opcode,
 // and a negative value when decode fails. Hosts such as uCsim call this
@@ -199,6 +214,9 @@ $else // not LOG_LEVEL_ALL
         while cont do {
             SDL_Delay();
             let host : bits(8) = host_poll_c();
+            if host[1] == 0b1 then {
+                cpu_reset();
+            };
             lh5810_set_pb7(host[0]);
             let c : int = fetch_decode_execute();
             // Illegal opcodes return 0 and are skipped, matching the
@@ -223,6 +241,7 @@ function main() = {
     open_json_file("pockemul.json");
     cpu_init();
     mem_init();
+    pc1500_io.PB7 = 0b0;
     lh5810_reset();
     cpu.PC = bus_read(ME0, 0xFFFE) @ bus_read(ME0, 0xFFFF);
     cpu_run(16777216);  // (0x0000000001000000);

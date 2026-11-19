@@ -47,17 +47,17 @@ Keyboard. See "Emulator keys" in README.md.
 Host keys with a fixed place (letters, keypad digits, arrows, F1-F11,
 Enter, Space, Backspace) are held keys: the PC-1500 key is down while the
 host key is down. F12 is ON/BREAK, held the same way but outside the
-matrix: its level goes to LH5810 PB7. Digits and punctuation come from SDL_EVENT_TEXT_INPUT,
+matrix: its level goes to LH5810 PB7. Ctrl+F12 is the ALL RESET switch. Digits and punctuation come from SDL_EVENT_TEXT_INPUT,
 so they follow the host keyboard layout; each character becomes a tap
 sequence (SHIFT then the key when the PC-1500 needs SHIFT). Host Shift is
 only a modifier: it is never sent as the PC-1500 SHIFT key.
 */
 
-enum key_action { KA_HELD, KA_TAP, KA_ON };
+enum key_action { KA_HELD, KA_TAP, KA_ON, KA_RESET };
 
 typedef struct {
     SDL_Keycode key;
-    SDL_Keymod mods;   /* required modifier: 0 or SDL_KMOD_SHIFT */
+    SDL_Keymod mods;   /* required modifier: 0, SDL_KMOD_SHIFT or SDL_KMOD_CTRL */
     enum key_action action;
     int codes[2];      /* KA_HELD: codes[0]; KA_TAP: codes[0..n-1] */
     int n;
@@ -70,6 +70,7 @@ typedef struct {
 
 /* The first entry that matches wins: entries with a modifier come first. */
 static const KeyMapEntry kKeyMap[] = {
+    { SDLK_F12, SDL_KMOD_CTRL, KA_RESET, { 0, 0 }, 0 },   /* ALL RESET switch */
     TAP1(SDLK_F12, SDL_KMOD_SHIFT, PC1500_OFF),
     { SDLK_F12, 0, KA_ON, { 0, 0 }, 0 },   /* ON/BREAK, outside the matrix */
     HELD_M(SDLK_F10, SDL_KMOD_SHIFT, PC1500_UPDOWN),
@@ -151,7 +152,9 @@ static bool f12_is_on;
 
 static const KeyMapEntry *find_key(SDL_Keycode key, SDL_Keymod mod)
 {
-    SDL_Keymod have = (mod & SDL_KMOD_SHIFT) ? SDL_KMOD_SHIFT : 0;
+    SDL_Keymod have = 0;
+    if (mod & SDL_KMOD_SHIFT) have |= SDL_KMOD_SHIFT;
+    if (mod & SDL_KMOD_CTRL) have |= SDL_KMOD_CTRL;
     for (size_t i = 0; i < SDL_arraysize(kKeyMap); i++) {
         const KeyMapEntry *e = &kKeyMap[i];
         if (e->key == key && (e->mods == 0 || (have & e->mods)))
@@ -189,6 +192,9 @@ static void handle_key_down_input(const SDL_KeyboardEvent *ev)
         case KA_ON:
             f12_is_on = true;
             keys_set_on(1);
+            break;
+        case KA_RESET:
+            keys_request_reset();
             break;
     }
 }

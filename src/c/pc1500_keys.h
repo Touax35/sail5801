@@ -21,7 +21,8 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
    7       "3",     "6",    "9",   "G", "F4",    "T", "B", "DOWN",
 
    The ON/BREAK key is not in the matrix: it is a level that the
-   emulator reads once per instruction and puts on LH5810 PB7.
+   emulator reads once per instruction and puts on LH5810 PB7. ALL RESET
+   is not in the matrix either: a request that the emulator takes once.
 
    Two sources are ORed:
    - held keys, pressed and released by the host key events;
@@ -55,10 +56,12 @@ void keys_release(int code);
    (then nothing is queued). */
 int keys_tap(const int *codes, int n);
 void keys_set_on(int level);        /* ON/BREAK key: 1 while down */
+void keys_request_reset(void);      /* ALL RESET switch */
 
 /* Emulator thread. */
 uint64_t keys_scan(uint64_t strobe);   /* value of the IN port */
 int keys_on(void);
+int keys_take_reset(void);          /* 1 once per request */
 
 /* IN port value for a key mask and the PA strobe lines. A strobe bit set
    drives that column. Each pressed key of a driven column pulls its IN

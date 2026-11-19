@@ -40,14 +40,14 @@ make run V_REGISTER=1      # the same with the V register
 make help
 ```
 
-`make run` needs a PC-1500 ROM in `etc/PC-1500.ROM` (or `ROM_FILE=path`). The keys of the emulator are in [Emulator keys](#emulator-keys).
+`make run` needs a PC-1500 ROM in `etc/PC-1500.ROM` (or `ROM_FILE=path`). See [PC-1500 emulator](#pc-1500-emulator).
 
 ## Contents
 
 | Path | Contents |
 |---|---|
 | `src/sail/` | The Sail model. `cpu.sail` is the CPU, `list.sail` prints the instruction table. |
-| `src/c/` | C support code and the SDL3 PC-1500 emulator: `cpu_main.c` (window, host key mapping), `pc1500_keys.c` (keyboard matrix and tap queue). |
+| `src/c/` | The SDL3 PC-1500 emulator: `cpu_main.c` (window, display, host key mapping), `pc1500_keys.c` (key matrix, tap queue, ON and ALL RESET), `cpu_rts.c` (hooks between the model and the emulator). |
 | `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`). uCsim and the tests use it. |
 | `doc/` | The instruction descriptions of the Sharp manual, transcribed. |
 | `ISA/` | The instruction tables, one for each combination of `V_REGISTER` and `NEW_MNEMONICS`. |
@@ -56,13 +56,30 @@ make help
 ## Known differences from the manual
 
 - `HLT` and `OFF` run as `NOP`. The halt state and the BF flip-flop are not in the model.
-- The timer does not count, so it never requests an interrupt (IR1). The non-maskable (IR0), timer (IR1) and maskable (IR2) requests are served as in Chapter 2, section 2-3-2.
-- The emulator has no ALL RESET key.
+- The timer does not count, so it never requests the timer interrupt (IR1). The three interrupt requests are served as in Chapter 2, section 2-3-2.
 - The manual calls this instruction `EOR` (exclusive OR). The disassembler uses the manual name.
 
 `test/TESTPLAN.md` lists what the tests do not verify.
 
-## Emulator keys
+## PC-1500 emulator
+
+`make run` opens a window with the PC-1500 display and runs the ROM on the Sail CPU.
+
+The emulator has:
+
+- the display;
+- the keyboard: the LH5810 port A drives the key columns and the CPU reads the rows on its IN port;
+- the ON/BREAK key, on PB7 of the LH5810;
+- the LH5810 port registers (DDA, DDB, OPA, OPB, OPC) and interrupt registers (MSK, IF). The LH5810 INT output drives the MI input of the CPU;
+- the ALL RESET switch. It resets the CPU and the LH5810, and keeps the memory.
+
+The LH5810 serial interface, the clock chip and the printer are not emulated.
+
+### Start
+
+After a cold start or an ALL RESET the ROM shows `NEW0?:CHECK`. Press ON (F12), then DEL (Delete), to get the prompt.
+
+### Keys
 
 The diagram follows the layout of the PC-1500 keyboard. In each key: top right, the shifted legend; middle, the PC-1500 key; bottom, the host key. An empty bottom line means that the host key is the same as the PC-1500 key. `⇧` is host Shift, `⌫` is Backspace.
 
@@ -94,17 +111,14 @@ The diagram follows the layout of the PC-1500 keyboard. In each key: top right, 
 └─────┘ └──────┘ └─────┘ └───────────────┘ └─────┘ └─────┘ └────────┘                      └──────┘ └──────┘ └──────┘ └──────┘ └──────┘
 ```
 
-### How the keys are sent
+Keys outside the diagram: **Ctrl+F12** is the ALL RESET switch.
 
-- **Held keys.** Letters, keypad digits, arrows, F1 to F11, Return, Space and Backspace hold the PC-1500 key while the host key is down. Several keys can be down at the same time.
-- **Typed characters.** Digits and `. - * / + = ( ) ! " # $ % & < >` come from the text of the host keyboard layout (`SDL_EVENT_TEXT_INPUT`), so they follow AZERTY, QWERTZ and other layouts. Each character is sent as the PC-1500 key, or as SHIFT then the key when the PC-1500 needs SHIFT (`!` is SHIFT, F1).
-- **ON/BREAK (F12)** is outside the key matrix. While F12 is down, the ON key level is on PB7 of the LH5810. The ROM reads it to stop a running program (`BREAK IN <line>`).
-- **Host Shift** is only a modifier. It is never sent as the PC-1500 SHIFT key; Tab is the PC-1500 SHIFT key.
-- **Taps are queued.** A tap holds its key until the ROM has strobed the key column 24 times, then releases it for 24 strobes. The queue follows the emulated speed and waits while the ROM does not scan the keyboard.
+- **Held keys.** Letters, keypad digits, arrows, F1 to F12, Return, Space and Backspace hold the PC-1500 key while the host key is down. Several keys can be down at the same time.
+- **Typed characters.** Digits and `. - * / + = ( ) ! " # $ % & < >` come from the text of the host keyboard layout, so they follow AZERTY, QWERTZ and other layouts. A character that needs SHIFT on the PC-1500 is sent as SHIFT, then the key.
+- **Host Shift** is only a modifier. Tab is the PC-1500 SHIFT key.
+- **Taps are queued.** Each one stays down until the ROM has scanned its key column 24 times, then stays up for 24 scans.
 
-### Shifted legends
-
-Tab then the key always types the shifted legend. Some legends also have a host key that sends the pair in one press.
+Tab then a key types its shifted legend. Some legends also have a host key that sends the pair:
 
 | PC-1500 | PC-1500 keys | Host key |
 |---|---|---|
@@ -112,18 +126,8 @@ Tab then the key always types the shifted legend. Some legends also have a host 
 | < > | SHIFT, ( ) | `<` `>` |
 | DEL | SHIFT, ◄ | Delete |
 | INS | SHIFT, ► | Insert |
-| CA | SHIFT, CL | Tab, F7 |
-| π | SHIFT, ↓ | Tab, Down |
-| √ | SHIFT, ↑ | Tab, Up |
-| ? : , @ ; ^ | SHIFT, / \* - = + SPACE | Tab, then the key. The host characters are not mapped. |
-
-### Start with the ROM
-
-After a cold start the ROM shows `NEW0?:CHECK`. Press ON (F12), then DEL (Delete), to clear it and get the prompt.
-
-### Code
-
-`src/c/cpu_main.c` contains the mapping (`kKeyMap[]`, `char_to_tap_actions()`). `src/c/pc1500_keys.c` contains the keyboard matrix and the tap queue, which the IN port reads.
+| CA, π, √ | SHIFT, CL / ↓ / ↑ | — |
+| ? : , @ ; ^ | SHIFT, / \* - = + SPACE | — |
 
 ## Reference
 

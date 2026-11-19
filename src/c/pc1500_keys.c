@@ -9,6 +9,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 
 static _Atomic uint64_t held;
 static _Atomic int on_level;
+static _Atomic int reset_request;
 
 /* Single producer (host thread), single consumer (emulator thread). */
 static uint8_t queue[KEYS_QUEUE_SIZE];
@@ -25,6 +26,7 @@ void keys_reset(void)
 {
   atomic_store(&held, 0);
   atomic_store(&on_level, 0);
+  atomic_store(&reset_request, 0);
   atomic_store(&q_head, 0);
   atomic_store(&q_tail, 0);
   tap_phase = TAP_IDLE;
@@ -63,6 +65,16 @@ void keys_set_on(int level)
 int keys_on(void)
 {
   return atomic_load(&on_level);
+}
+
+void keys_request_reset(void)
+{
+  atomic_store(&reset_request, 1);
+}
+
+int keys_take_reset(void)
+{
+  return atomic_exchange(&reset_request, 0);
 }
 
 uint64_t keys_matrix_value(uint64_t mask, uint64_t strobe)

@@ -5,8 +5,6 @@
   * hexa value for each instruction
 
 - interface:
-  * better key mapping
   * print key mapping on screen
-  * automatic keys for ! " # $ % & < > ^ ? etc
-    in this mode SDL records the keys pressed and pipeline 2 key pressed
+  * type ? : , @ ; ^ from the host characters
   * when sail quit, SDL must be notify and a modal quit window must be display
