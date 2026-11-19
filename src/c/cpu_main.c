@@ -226,79 +226,175 @@ static void handle_text_input(const char *text)
     }
 }
 
-// Function to render a red square at a given position
-void renderRedSquare(SDL_Renderer* renderer, int posx, int posy) {
-    SDL_SetRenderDrawColor(renderer, 255, 0, 0, SDL_ALPHA_OPAQUE);
+/* LCD drawing, laid out after photos of a real PC-1500 display.
 
-    SDL_FRect square = { .x = posx, .y = posy, .w = 2, .h = 2 };
+   Coordinates are in "frame units": the photo's pixels, with the whole
+   frame (bezel and glass) FRAME_W x FRAME_H. The renderer scales the
+   frame to the window (SDL logical presentation, letterboxed). */
 
-    SDL_RenderFillRect(renderer, &square);
+#define FRAME_W  2196
+#define FRAME_H   270
+#define GLASS_X    44
+#define GLASS_Y    32
+#define GLASS_W  2108
+#define GLASS_H   202
+
+/* Dot matrix: 156 columns x 7 rows. Positions are dot centres. */
+#define DOT_X0   (GLASS_X + 114.0f)
+#define DOT_Y0   (GLASS_Y +  85.0f)
+#define DOT_DX    12.4f
+#define DOT_DY    13.3f
+#define DOT_W      9.2f
+#define DOT_H      9.8f
+
+/* Legends: a 5x7 font, letters 26 units high on a 24-unit advance. */
+#define LEGEND_Y   (GLASS_Y + 42.0f)
+#define LEGEND_PX   3.9f
+#define LEGEND_PY   3.7f
+#define LEGEND_ADV 24.0f
+
+static const SDL_Color kBezel = { 190, 191, 176, 255 };
+static const SDL_Color kGlass = { 148, 146, 120, 255 };
+static const SDL_Color kInk   = {  66,  68,  60, 255 };
+
+static void set_color(SDL_Renderer *r, SDL_Color c)
+{
+    SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
 }
 
+static void fill(SDL_Renderer *r, float x, float y, float w, float h)
+{
+    SDL_FRect rect = { x, y, w, h };
+    SDL_RenderFillRect(r, &rect);
+}
+
+void render_frame(SDL_Renderer *renderer)
+{
+    set_color(renderer, kBezel);
+    fill(renderer, 0, 0, FRAME_W, FRAME_H);
+    set_color(renderer, kGlass);
+    fill(renderer, GLASS_X, GLASS_Y, GLASS_W, GLASS_H);
+
+    /* Shadow of the bezel on the glass, along the top and left edges. */
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    for (int i = 0; i < 24; i++) {
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, (Uint8)(110 - i * 110 / 24));
+        fill(renderer, GLASS_X, GLASS_Y + i, GLASS_W, 1);
+        fill(renderer, GLASS_X + i, GLASS_Y + i + 1, 1, GLASS_H - i - 1);
+    }
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+}
+
+/* The display RAM holds the 156 columns in two halves of 78. Column j of
+   a half uses two bytes: the low nibbles give rows 0-3 of the left half,
+   the high nibbles give rows 0-3 of the right half; the second byte gives
+   rows 4-7. Row 7 is not on the glass. */
 void render_dot_matrix(SDL_Renderer *renderer, const AppState *state)
 {
-    for(int j = 1; j < 79; j++) {
-        for(int k = 0; k < 8; k++) {
-
-            int idx_base = (j < 40)
-                ? (2*j - 2)
-                : (2*(j-40) + 80);
-
-            int bit = (state->display_buffer[idx_base] >> k) & 1;
-            int bitH = (state->display_buffer[idx_base+1] >> k) & 1;
-
-            int xL = 50 + j*3;
-            int xR = 50 + (j+78)*3;
-
-            int y = 50 + (k % 4) * 3;
-
-            if (k < 4) {
-                if (bit)  renderRedSquare(renderer, xL, y);
-                if (bitH) renderRedSquare(renderer, xL, y + 12);
-            } else {
-                if (bit)  renderRedSquare(renderer, xR, y);
-                if (bitH) renderRedSquare(renderer, xR, y + 12);
+    set_color(renderer, kInk);
+    for (int j = 0; j < 78; j++) {
+        int base = (j < 39) ? 2 * j : 2 * (j - 39) + 80;
+        for (int k = 0; k < 8; k++) {
+            int col = (k < 4) ? j : j + 78;
+            for (int b = 0; b < 2; b++) {
+                int row = (k % 4) + 4 * b;
+                if (row == 7 || !((state->display_buffer[base + b] >> k) & 1))
+                    continue;
+                fill(renderer,
+                     DOT_X0 + col * DOT_DX - DOT_W / 2,
+                     DOT_Y0 + row * DOT_DY - DOT_H / 2,
+                     DOT_W, DOT_H);
             }
         }
     }
 }
 
+/* The letters the legends use, 5x7, one byte per row, bit 4 on the left. */
+static const struct { char c; Uint8 rows[7]; } kFont[] = {
+    { 'A', { 0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 } },
+    { 'B', { 0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E } },
+    { 'D', { 0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E } },
+    { 'E', { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F } },
+    { 'F', { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10 } },
+    { 'G', { 0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F } },
+    { 'H', { 0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 } },
+    { 'I', { 0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E } },
+    { 'L', { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F } },
+    { 'M', { 0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11 } },
+    { 'N', { 0x11, 0x11, 0x19, 0x15, 0x13, 0x11, 0x11 } },
+    { 'O', { 0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E } },
+    { 'P', { 0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10 } },
+    { 'R', { 0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11 } },
+    { 'S', { 0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E } },
+    { 'T', { 0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04 } },
+    { 'U', { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E } },
+    { 'V', { 0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04 } },
+    { 'Y', { 0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04 } },
+};
+
+static void legend_text(SDL_Renderer *r, float x, const char *s)
+{
+    for (; *s; s++, x += LEGEND_ADV)
+        for (size_t f = 0; f < sizeof kFont / sizeof kFont[0]; f++) {
+            if (kFont[f].c != *s)
+                continue;
+            for (int y = 0; y < 7; y++)
+                for (int b = 0; b < 5; b++)
+                    if (kFont[f].rows[y] & (0x10 >> b))
+                        fill(r, GLASS_X + x + b * LEGEND_PX,
+                             LEGEND_Y + y * LEGEND_PY, LEGEND_PX, LEGEND_PY);
+            break;
+        }
+}
+
+/* 8x7 bitmaps, one byte per row, MSB on the left. */
+static const Uint8 kKa[7] = { 0x20, 0xFC, 0x24, 0x24, 0x44, 0x44, 0x9C };
+static const Uint8 kNa[7] = { 0x10, 0xFE, 0x10, 0x10, 0x20, 0x40, 0x80 };
+
+static void legend_glyph(SDL_Renderer *r, float x, const Uint8 *rows)
+{
+    for (int y = 0; y < 7; y++)
+        for (int b = 0; b < 8; b++)
+            if (rows[y] & (0x80 >> b))
+                fill(r, GLASS_X + x + b * 2.75f, LEGEND_Y + y * LEGEND_PY,
+                     2.75f, LEGEND_PY);
+}
+
+/* Roman numeral with n strokes and serif bars, as on the glass. */
+static void legend_roman(SDL_Renderer *r, float x, int n)
+{
+    const float stroke = 4, gap = 5, bar = 3, h = 26;
+    float w = n * stroke + (n - 1) * gap + 6;
+    fill(r, GLASS_X + x, LEGEND_Y, w, bar);
+    fill(r, GLASS_X + x, LEGEND_Y + h - bar, w, bar);
+    for (int i = 0; i < n; i++)
+        fill(r, GLASS_X + x + 3 + i * (stroke + gap), LEGEND_Y, stroke, h);
+}
+
+/* Annunciators, 764EH and 764FH. x is from the left edge of the glass.
+   SHIFT to III are where the photos show them; BUSY and DEF were not lit
+   in the photos and sit in the gaps the Service Manual's order leaves. */
 void render_symbol(SDL_Renderer *renderer, const AppState *state)
 {
-    // 0X764E
-    int symbol_DEF = state->display_buffer[0x4E] & 0x80;
-    int symbol_I = state->display_buffer[0x4E] & 0x40;
-    int symbol_II = state->display_buffer[0x4E] & 0x20;
-    int symbol_III = state->display_buffer[0x4E] & 0x10;
-    int symbol_SMALL = state->display_buffer[0x4E] & 0x08;
-    int symbol_SML = state->display_buffer[0x4E] & 0x04;
-    int symbol_SHIFT = state->display_buffer[0x4E] & 0x02;
-    int symbol_BUSY = state->display_buffer[0x4E] & 0x01;
-    // 0X764F
-    int symbol_RUN = state->display_buffer[0x4F] & 0x40;
-    int symbol_PRO = state->display_buffer[0x4F] & 0x20;
-    int symbol_RESERVE = state->display_buffer[0x4F] & 0x10;
-    int symbol_RAD = state->display_buffer[0x4F] & 0x04;
-    int symbol_G = state->display_buffer[0x4F] & 0x02;
-    int symbol_DE = state->display_buffer[0x4F] & 0x01;
+    Uint8 s1 = state->display_buffer[0x4E];
+    Uint8 s2 = state->display_buffer[0x4F];
 
-    char symbols[14*8] = "";
-    if (1             ) { strcat(symbols, "BUSY "   ); } else { strcat(symbols, "     "   ); }
-    if (symbol_SHIFT  ) { strcat(symbols, "SHIFT "  ); } else { strcat(symbols, "      "  ); }
-    if (symbol_SMALL  ) { strcat(symbols, "SMALL "  ); } else { strcat(symbols, "      "  ); }
-    if (symbol_DE     ) { strcat(symbols, "DE"      ); } else { strcat(symbols, "  "      ); }
-    if (symbol_G      ) { strcat(symbols, "G"       ); } else { strcat(symbols, " "       ); }
-    if (symbol_RAD    ) { strcat(symbols, "RAD "    ); } else { strcat(symbols, "    "    ); }
-    if (symbol_RUN    ) { strcat(symbols, "RUN "    ); } else { strcat(symbols, "    "    ); }
-    if (symbol_PRO    ) { strcat(symbols, "PRO "    ); } else { strcat(symbols, "    "    ); }
-    if (symbol_RESERVE) { strcat(symbols, "RESERVE "); } else { strcat(symbols, "        "); }
-    if (symbol_DEF    ) { strcat(symbols, "DEF "    ); } else { strcat(symbols, "    "    ); }
-    if (symbol_I      ) { strcat(symbols, "I"       ); } else { strcat(symbols, " "       ); }
-    if (symbol_II     ) { strcat(symbols, "II"      ); } else { strcat(symbols, "  "      ); }
-    if (symbol_III    ) { strcat(symbols, "III"     ); } else { strcat(symbols, "   "     ); }
-
-    SDL_SetRenderDrawColor(renderer, 255, 0, 0, SDL_ALPHA_OPAQUE); // RED
-    SDL_RenderDebugText(renderer, 55, 30, symbols);  // x, y, UTF-8 string
+    set_color(renderer, kInk);
+    if (s1 & 0x01) legend_text(renderer,  140, "BUSY");
+    if (s1 & 0x02) legend_text(renderer,  286, "SHIFT");
+    if (s1 & 0x04) { legend_glyph(renderer, 445, kKa);
+                     legend_glyph(renderer, 467, kNa); }
+    if (s1 & 0x08) legend_text(renderer,  540, "SMALL");
+    if (s2 & 0x01) legend_text(renderer,  779, "DE");
+    if (s2 & 0x02) legend_text(renderer,  829, "G");
+    if (s2 & 0x04) legend_text(renderer,  854, "RAD");
+    if (s2 & 0x40) legend_text(renderer, 1074, "RUN");
+    if (s2 & 0x20) legend_text(renderer, 1223, "PRO");
+    if (s2 & 0x10) legend_text(renderer, 1373, "RESERVE");
+    if (s1 & 0x80) legend_text(renderer, 1630, "DEF");
+    if (s1 & 0x40) legend_roman(renderer, 1788, 1);
+    if (s1 & 0x20) legend_roman(renderer, 1804, 2);
+    if (s1 & 0x10) legend_roman(renderer, 1832, 3);
 }
 
 typedef struct {
@@ -327,7 +423,8 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    SDL_Window *window = SDL_CreateWindow("SDL3 App", 640, 480, 0);
+    SDL_Window *window = SDL_CreateWindow("PC-1500", FRAME_W / 2, FRAME_H / 2,
+                                          SDL_WINDOW_RESIZABLE);
     if (!window) {
         fprintf(stderr, "SDL_CreateWindow failed: %s\n", SDL_GetError());
         SDL_Quit();
@@ -341,6 +438,9 @@ int main(int argc, char *argv[])
         SDL_Quit();
         return 1;
     }
+
+    SDL_SetRenderLogicalPresentation(renderer, FRAME_W, FRAME_H,
+                                     SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
     ThreadContext ctx = { argc, argv, &state };
     SDL_Thread *thread = SDL_CreateThread(emulator_thread, "emu", &ctx);
@@ -382,6 +482,7 @@ int main(int argc, char *argv[])
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, SDL_ALPHA_OPAQUE);
         SDL_RenderClear(renderer);
 
+        render_frame(renderer);
         render_dot_matrix(renderer, &state);
         render_symbol(renderer, &state);
         SDL_RenderPresent(renderer);

@@ -22,6 +22,7 @@
 - F12 is the ON/BREAK key, on PB7 of the LH5810. A running BASIC program stops with `BREAK IN <line>`.
 - Ctrl+F12 is the ALL RESET switch. The CPU resets as the RESET pin does (IE, IR0 to IR2, PU and PV reset, P loaded from FFFE and FFFF; the other registers are kept). All the LH5810 registers go to 0. The memory is kept.
 - LH5810: MSK, IF and DDB registers. A rising edge of PB7 in input mode sets IF1. The INT output (IF AND MSK) drives the MI input of the CPU.
+- The display looks like the PC-1500 LCD: grey-green glass in a silver bezel, dark dots, and the annunciators at their places on the glass (BUSY, SHIFT, カナ, SMALL, DE G RAD, RUN, PRO, RESERVE, DEF, I II III). Before, red dots and one line of debug text on black. The colours, the dot pitch and the places come from two photos of a real display. The window keeps the shape of the display (about 8:1) and can be resized. The matrix shows 7 rows, as the glass has; row 8 of the display memory is not drawn.
 
 ### Removed
 

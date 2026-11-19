@@ -67,7 +67,7 @@ make help
 
 The emulator has:
 
-- the display;
+- the display: the 156 x 7 dot matrix and the annunciators, drawn at the places and in the colours of a real PC-1500 LCD. The window can be resized;
 - the keyboard: the LH5810 port A drives the key columns and the CPU reads the rows on its IN port;
 - the ON/BREAK key, on PB7 of the LH5810;
 - the LH5810 port registers (DDA, DDB, OPA, OPB, OPC) and interrupt registers (MSK, IF). The LH5810 INT output drives the MI input of the CPU;
