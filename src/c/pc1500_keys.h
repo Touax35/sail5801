@@ -61,6 +61,7 @@ void keys_request_reset(void);      /* ALL RESET switch */
 /* Emulator thread. */
 uint64_t keys_scan(uint64_t strobe);   /* value of the IN port */
 int keys_on(void);
+uint64_t keys_held(void);           /* held keys, for the window */
 int keys_take_reset(void);          /* 1 once per request */
 
 /* IN port value for a key mask and the PA strobe lines. A strobe bit set

@@ -62,6 +62,11 @@ void keys_set_on(int level)
   atomic_store(&on_level, level ? 1 : 0);
 }
 
+uint64_t keys_held(void)
+{
+  return atomic_load(&held);
+}
+
 int keys_on(void)
 {
   return atomic_load(&on_level);

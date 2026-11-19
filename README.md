@@ -47,7 +47,7 @@ make help
 | Path | Contents |
 |---|---|
 | `src/sail/` | The Sail model. `cpu.sail` is the CPU, `list.sail` prints the instruction table. |
-| `src/c/` | The SDL3 PC-1500 emulator: `cpu_main.c` (window, display, host key mapping), `pc1500_keys.c` (key matrix, tap queue, ON and ALL RESET), `cpu_rts.c` (hooks between the model and the emulator). |
+| `src/c/` | The SDL3 PC-1500 emulator: `cpu_main.c` (window, events, host key mapping), `pc1500_view.c` (drawing of the display and the keyboard), `pc1500_font.c` (TrueType text, with the vendored `stb_truetype.h`, public domain or MIT), `pc1500_keys.c` (key matrix, tap queue, ON and ALL RESET), `cpu_rts.c` (hooks between the model and the emulator). |
 | `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`). uCsim and the tests use it. |
 | `doc/` | The instruction descriptions of the Sharp manual, transcribed. |
 | `ISA/` | The instruction tables, one for each combination of `V_REGISTER` and `NEW_MNEMONICS`. |
@@ -67,7 +67,8 @@ make help
 
 The emulator has:
 
-- the display: the 156 x 7 dot matrix and the annunciators, drawn at the places and in the colours of a real PC-1500 LCD. The window can be resized;
+- the display: the 156 x 7 dot matrix and the annunciators, drawn at the places and in the colours of a real PC-1500 LCD;
+- a picture of the keyboard under the display, with the host key of each PC-1500 key in a blue badge. A click on a key presses it until the mouse button is released. A key is drawn pressed while it is down. The window can be resized;
 - the keyboard: the LH5810 port A drives the key columns and the CPU reads the rows on its IN port;
 - the ON/BREAK key, on PB7 of the LH5810;
 - the LH5810 port registers (DDA, DDB, OPA, OPB, OPC) and interrupt registers (MSK, IF). The LH5810 INT output drives the MI input of the CPU;
