@@ -80,22 +80,53 @@ static void lcd_frame(SDL_Renderer *renderer)
    rows 4-7. Row 7 is not on the glass. */
 static void lcd_dots(SDL_Renderer *renderer, const uint64_t *display)
 {
+    /* Dots on whole output pixels: one pitch and one dot size for the
+       whole matrix, rounded from the photo's, so that every dot and
+       every gap is the same. The matrix keeps its centre. Drawn in
+       output pixels, with the logical presentation off. */
+    int lw, lh;
+    SDL_RendererLogicalPresentation mode;
+    SDL_FRect area;
+    float pxs = 1.0f, ax = 0, ay = 0;
+    if (SDL_GetRenderLogicalPresentation(renderer, &lw, &lh, &mode) && lw > 0 &&
+        SDL_GetRenderLogicalPresentationRect(renderer, &area) && area.w > 0) {
+        pxs = area.w / lw;
+        ax = area.x;
+        ay = area.y;
+    }
+    float k = lcd_k * pxs;                     /* LCD units to pixels */
+    int pitch_x = SDL_max(1, (int)SDL_lroundf(DOT_DX * k));
+    int pitch_y = SDL_max(1, (int)SDL_lroundf(DOT_DY * k));
+    int dot_w = SDL_max(1, (int)SDL_lroundf(DOT_W * k));
+    int dot_h = SDL_max(1, (int)SDL_lroundf(DOT_H * k));
+    if (pitch_x > 1) dot_w = SDL_min(dot_w, pitch_x - 1);
+    if (pitch_y > 1) dot_h = SDL_min(dot_h, pitch_y - 1);
+
+    /* Centre of the matrix: between columns 0 and 155, on row 3. */
+    float cx = ax + (lcd_ox + (DOT_X0 + 155 * DOT_DX / 2) * lcd_k) * pxs;
+    float cy = ay + (lcd_oy + (DOT_Y0 + 3 * DOT_DY) * lcd_k) * pxs;
+    int x0 = (int)SDL_lroundf(cx - 155 * pitch_x / 2.0f - dot_w / 2.0f);
+    int y0 = (int)SDL_lroundf(cy - 3 * pitch_y - dot_h / 2.0f);
+
+    if (lw > 0)
+        SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
     set_color(renderer, kInk);
     for (int j = 0; j < 78; j++) {
         int base = (j < 39) ? 2 * j : 2 * (j - 39) + 80;
-        for (int k = 0; k < 8; k++) {
-            int col = (k < 4) ? j : j + 78;
+        for (int bit = 0; bit < 8; bit++) {
+            int col = (bit < 4) ? j : j + 78;
             for (int b = 0; b < 2; b++) {
-                int row = (k % 4) + 4 * b;
-                if (row == 7 || !((display[base + b] >> k) & 1))
+                int row = (bit % 4) + 4 * b;
+                if (row == 7 || !((display[base + b] >> bit) & 1))
                     continue;
-                lcd_fill(renderer,
-                     DOT_X0 + col * DOT_DX - DOT_W / 2,
-                     DOT_Y0 + row * DOT_DY - DOT_H / 2,
-                     DOT_W, DOT_H);
+                SDL_FRect dot = { (float)(x0 + col * pitch_x), (float)(y0 + row * pitch_y),
+                                  (float)dot_w, (float)dot_h };
+                SDL_RenderFillRect(renderer, &dot);
             }
         }
     }
+    if (lw > 0)
+        SDL_SetRenderLogicalPresentation(renderer, lw, lh, mode);
 }
 
 /* The letters the legends use, 5x7, one byte per row, bit 4 on the left. */

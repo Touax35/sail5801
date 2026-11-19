@@ -24,6 +24,7 @@
 - LH5810: MSK, IF and DDB registers. A rising edge of PB7 in input mode sets IF1. The INT output (IF AND MSK) drives the MI input of the CPU.
 - The display looks like the PC-1500 LCD: grey-green glass in a silver bezel, dark dots, and the annunciators at their places on the glass (BUSY, SHIFT, カナ, SMALL, DE G RAD, RUN, PRO, RESERVE, DEF, I II III). Before, red dots and one line of debug text on black. The colours, the dot pitch and the places come from two photos of a real display. The matrix shows 7 rows, as the glass has; row 8 of the display memory is not drawn.
 - The window shows the whole calculator, after a photo: the display in its panel and, under it, a simplified keyboard with rounded keys at their places, their shifted legends, and their host keys in blue badges. Held keys and ON are drawn pressed. The window can be resized and keeps its shape. The drawing is in `src/c/pc1500_view.c`.
+- The LCD dots sit on whole screen pixels: one dot size and one pitch for the whole matrix, rounded for the window size, so that all dots and gaps are equal at any size.
 - The keys can be clicked: a key stays down while the mouse button is held, as on the real keyboard.
 - Text is TrueType, rasterised at the window's resolution: a condensed bold sans on the keys (Arial Narrow Bold, or Liberation Sans Narrow / DejaVu Sans Condensed on Linux), Arial Bold for the LCD legends. The fonts are the system's; `src/c/stb_truetype.h` (public domain or MIT) is vendored. Without a font the window uses SDL's debug font.
 
