@@ -35,6 +35,13 @@ uint64_t int_json_get_field(const_sail_string item);
 
 unit SDL_Delay_c(unit u);
 uint64_t host_poll_c(unit u);
+unit host_mem_ready_c(unit u);
+
+/* Files written into ME0 after mem_init (option --load ADDR,FILE). */
+#define HOST_MAX_LOADS 8
+struct host_load { uint64_t addr; const char *file; };
+extern struct host_load host_loads[HOST_MAX_LOADS];
+extern int host_nloads;
 
 #ifdef __cplusplus
 }

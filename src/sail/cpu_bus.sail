@@ -76,10 +76,19 @@ function decode_region(cs, me, addr) = {
     var real_addr : bits(16) = addr;
 
     if cs[Y0] == 0b0 then {
-        OPEN_BUS()
+        // Module area (0000H-3FFFH). The CE-155 8 KB RAM module puts 2 KB
+        // of its RAM at 3800H-3FFFH, under the internal RAM.
+        if (lh5801_ce155() == 0b1) & (me == ME0) & (addr[15..11] == 0b00111) then
+            RAM(me, real_addr)
+        else
+            OPEN_BUS()
     } else if cs[Y1] == 0b0 then {
 
         if cs[S0] == 0b0 then {
+            RAM(me, real_addr)
+
+        } else if (lh5801_ce155() == 0b1) & ((cs[S1] == 0b0) | (cs[S2] == 0b0) | (cs[S3] == 0b0)) then {
+            // Optional user RAM (4800H-5FFFH): the other 6 KB of the CE-155.
             RAM(me, real_addr)
 
         } else if cs[S6] == 0b0 then {

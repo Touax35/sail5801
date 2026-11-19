@@ -34,6 +34,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #include <SDL3/SDL_main.h>
 
 #include <stdio.h>
+#include <string.h>
 #include "cpu_rts.h"
 #include "cpu_sail.h"
 #include "cpu_main.h"
@@ -267,9 +268,51 @@ int emulator_thread(void *arg)
     return model_main(ctx->argc, ctx->argv);
 }
 
+/* Takes the emulator's own options out of argv, so that the Sail main
+   (getopt) sees only its options:
+     --ce155           plug in a CE-155 8 KB RAM module
+     --load ADDR,FILE  write FILE at ADDR (ME0) after mem_init; repeatable
+   Returns the new argc, or -1 on a bad option. */
+static int take_host_options(int argc, char *argv[])
+{
+    int out = 1;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--ce155") == 0) {
+            lh5801_set_ce155(1);
+        } else if (strcmp(argv[i], "--load") == 0) {
+            char *cp;
+            uint64_t addr;
+            if (i + 1 >= argc) {
+                fprintf(stderr, "--load needs ADDR,FILE\n");
+                return -1;
+            }
+            i++;
+            addr = strtoull(argv[i], &cp, 0);
+            if (cp == argv[i] || cp[0] != ',' || cp[1] == '\0' || addr > 0xFFFF) {
+                fprintf(stderr, "Could not parse --load %s (ADDR,FILE)\n", argv[i]);
+                return -1;
+            }
+            if (host_nloads == HOST_MAX_LOADS) {
+                fprintf(stderr, "At most %d --load options\n", HOST_MAX_LOADS);
+                return -1;
+            }
+            host_loads[host_nloads].addr = addr;
+            host_loads[host_nloads].file = cp + 1;
+            host_nloads++;
+        } else {
+            argv[out++] = argv[i];
+        }
+    }
+    argv[out] = NULL;
+    return out;
+}
+
 AppState state;
 int main(int argc, char *argv[])
 {
+    argc = take_host_options(argc, argv);
+    if (argc < 0)
+        return 1;
     lh5801_bind_pc1500();
     state.json_file = NULL;
     keys_reset();

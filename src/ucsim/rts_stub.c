@@ -54,3 +54,9 @@ uint64_t host_poll_c(unit u)
   (void)u;
   return 0;
 }
+
+unit host_mem_ready_c(unit u)
+{
+  (void)u;
+  return UNIT;
+}

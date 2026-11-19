@@ -26,6 +26,11 @@ void lh5801_set_in_hook(lh5801_in_fn fn);
 void lh5801_set_flat_mem(int on);
 /* Sail passes unit as the argument. */
 uint64_t lh5801_flat_mem(uint64_t unit);
+/* Non-zero: a CE-155 8 KB RAM module is plugged in (RAM at 3800H-3FFFH
+   and 4800H-5FFFH). Only used by the PC-1500 decode. Sail calls
+   lh5801_ce155(). */
+void lh5801_set_ce155(int on);
+uint64_t lh5801_ce155(uint64_t unit);
 /* IN port value for one key code (uCsim KEY register). */
 uint64_t lh5801_key_matrix(uint64_t key, uint64_t pa);
 

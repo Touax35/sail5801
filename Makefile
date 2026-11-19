@@ -53,6 +53,14 @@ B := build/$(CFG)
 
 ROM_FILE ?= etc/PC-1500.ROM
 
+# Machine options of the emulator (not CPU options: same build directory).
+# CE155=1 plugs in a CE-155 8 KB RAM module (3800H-3FFFH, 4800H-5FFFH).
+# LOAD is a list of ADDR,FILE written into memory after its initialisation,
+# before the first instruction, e.g. LOAD=0x3800,prog.bin
+CE155 ?= 0
+LOAD ?=
+RUN_OPTS := $(if $(filter 1,$(CE155)),--ce155) $(foreach l,$(LOAD),--load $(l))
+
 SAIL_DIR ?= $(shell opam var sail:share 2>/dev/null)
 SAIL ?= $(shell opam var sail:bin 2>/dev/null)/sail
 SAIL_FLAGS := -c --c-no-main --c-include cpu_rts.h $(SAIL_DEFINES)
@@ -102,7 +110,7 @@ build: $(EMU)
 	@echo "Build complete: $(EMU)"
 
 run: $(EMU)
-	$(EMU) -b 0xC000,$(ROM_FILE)
+	$(EMU) $(RUN_OPTS) -b 0xC000,$(ROM_FILE)
 
 # One sorted CSV line for each opcode, for the current options.
 list: $(LIST_BIN)
@@ -164,6 +172,10 @@ help:
 	@echo "  VEJ_ON_INTERRUPT_VECTORS=1  Decode F8, FA, FC and FE as VEJ"
 	@echo "  NEW_MNEMONICS=1             Disassemble with the new mnemonics"
 	@echo "  LOG_LEVEL_ALL=1             Emulator: compare with pockemul.json"
+	@echo ""
+	@echo "Emulator (make run) options:"
+	@echo "  CE155=1                     Plug in a CE-155 8 KB RAM module"
+	@echo "  LOAD=ADDR,FILE ...          Fill memory with FILE at ADDR before the start"
 	@echo ""
 	@echo "Other variables: ROM_FILE, CC, CFLAGS, TEST_ARGS"
 	@echo "The build directory of the current options is $(B)"

@@ -47,6 +47,36 @@ uint64_t host_poll_c(unit u)
   return (uint64_t)keys_on() | ((uint64_t)keys_take_reset() << 1);
 }
 
+struct host_load host_loads[HOST_MAX_LOADS];
+int host_nloads;
+
+/* After mem_init: write each --load file into ME0, byte by byte, in the
+   store that mem_read_c reads. */
+unit host_mem_ready_c(unit u)
+{
+  (void)u;
+  for (int i = 0; i < host_nloads; i++) {
+    FILE *f = fopen(host_loads[i].file, "rb");
+    if (!f) {
+      fprintf(stderr, "Error: cannot open %s\n", host_loads[i].file);
+      exit(1);
+    }
+    uint64_t a = host_loads[i].addr;
+    int c;
+    while ((c = fgetc(f)) != EOF) {
+      if (a > 0xFFFF) {
+        fprintf(stderr, "Error: %s does not fit below 10000H\n", host_loads[i].file);
+        exit(1);
+      }
+      write_mem(a++, (uint64_t)c);
+    }
+    fclose(f);
+    fprintf(stderr, "Info: loaded %" PRIu64 " bytes at %04" PRIX64 "H from %s\n",
+            a - host_loads[i].addr, host_loads[i].addr, host_loads[i].file);
+  }
+  return UNIT;
+}
+
 void lh5801_bind_pc1500(void)
 {
   lh5801_set_display_hook(pc1500_display_write);

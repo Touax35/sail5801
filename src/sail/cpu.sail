@@ -103,6 +103,10 @@ val SDL_Delay = pure { _: "SDL_Delay_c" } : unit -> unit
 // Host inputs of the standalone emulator, read once per instruction:
 // bit 0 = ON/BREAK key level (LH5810 PB7), bit 1 = ALL RESET request.
 val host_poll_c = impure { _: "host_poll_c" } : unit -> bits(8)
+// Called once after mem_init, before the first instruction: the host may
+// fill memory (for example a program in a RAM module) that mem_init would
+// otherwise overwrite.
+val host_mem_ready_c = impure { _: "host_mem_ready_c" } : unit -> unit
 
 // ALL RESET of the PC-1500: the switch drives the RESET input of the CPU
 // and of the LH5810 (service manual, reset network).
@@ -241,6 +245,7 @@ function main() = {
     open_json_file("pockemul.json");
     cpu_init();
     mem_init();
+    host_mem_ready_c();
     pc1500_io.PB7 = 0b0;
     lh5810_reset();
     cpu.PC = bus_read(ME0, 0xFFFE) @ bus_read(ME0, 0xFFFF);
