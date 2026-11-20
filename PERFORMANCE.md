@@ -114,7 +114,7 @@ In `fetch_decode_execute`:
 
 ## uCsim
 
-uCsim does not use this Makefile's `SAIL_FLAGS`. It runs Sail itself in `git-mirror/sim/ucsim/src/sims/lh5801.src/Makefile.in`, and that rule now has `-O` too. uCsim runs the model with flat memory and the V register, so the gate-level address decoder is skipped. In that mode:
+uCsim does not use this Makefile's `SAIL_FLAGS`. It runs Sail itself in `git-mirror/sim/ucsim/src/sims/lh5801.src/Makefile.in`, and that rule now has `-O` too. uCsim runs the model with flat memory, so the gate-level address decoder is skipped. These figures were measured on a uCsim built with the V register (`LH5801_V_REGISTER=1`; since 2026-11-20 the default build is the strict CPU):
 
 | | Without `-O` | With `-O` |
 |---|---|---|
