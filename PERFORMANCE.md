@@ -9,7 +9,7 @@
 | 3. Pre-decoded opcode table | Next |
 | 4. Chip-select table per page | Optional |
 | 5. Micro-cleanups (`int` → bits) | Optional |
-| uCsim: `-O` in its own Sail rule | Open (see [uCsim](#ucsim)) |
+| uCsim: `-O` in its own Sail rule | Done (see [uCsim](#ucsim)) |
 
 `make test` (runner self-test, strict and V models) and `isa-check` pass after steps 1 and 2.
 
@@ -114,10 +114,19 @@ In `fetch_decode_execute`:
 
 ## uCsim
 
-uCsim does not use this Makefile's `SAIL_FLAGS`. It runs Sail itself in `git-mirror/sim/ucsim/src/sims/lh5801.src/Makefile.in` (`-c --c-no-main --c-prefix lh_`, without `-O`), so it still builds the slow model. To get the ×9.5 there:
-1. Add `-O` to that rule.
-2. Rebuild uCsim.
-3. Run `--smoke` and the LH5801 regression suite.
+uCsim does not use this Makefile's `SAIL_FLAGS`. It runs Sail itself in `git-mirror/sim/ucsim/src/sims/lh5801.src/Makefile.in`, and that rule now has `-O` too. uCsim runs the model with flat memory and the V register, so the gate-level address decoder is skipped. In that mode:
+
+| | Without `-O` | With `-O` |
+|---|---|---|
+| Model alone, headless (instructions/s) | 133,000 | 836,000 (×6.3) |
+| `forth/cam5801-12` `make quick` on uCsim | 31.3 s | 6.4 s (×4.9) |
+
+`lh5801-regress.py --smoke` passes (8/8), and so does `make quick`: smoke, sanity, pc1500, autoload.
+
+After a change to the Sail model, follow CONTEXT.md:
+1. Rebuild uCsim (`make -C git-mirror/build/sim/ucsim`).
+2. Copy `sim/ucsim/src/sims/lh5801.src/ucsim_lh5801` to `git-mirror/build/bin/`.
+3. Run `--smoke`.
 
 ## Benchmark
 
