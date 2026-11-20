@@ -25,9 +25,15 @@ Each combination of options has its own directory in `build/`: `build/strict`, `
 
 ## Prerequisites
 
-- Sail: `opam install sail`
+- Sail: `opam install sail`, and the z3 SMT solver that Sail calls
 - GMP: `brew install gmp`, or `apt-get install libgmp-dev`
 - SDL3, for the emulator only: `brew install sdl3`
+
+See [PREREQUISITES.md](PREREQUISITES.md) for the full list:
+- versions;
+- which targets need what;
+- the run-time font of the emulator;
+- install commands for macOS and Debian/Ubuntu.
 
 ## Use
 
