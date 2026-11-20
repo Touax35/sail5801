@@ -332,8 +332,9 @@ function clause execute(LOP()) = {
     return cycle;
 }
 function clause asm(LOP()) = {
-    // LOP direction is always with a "-"" displacement
-    asm_mnemonic("LOP"); asm_register_low(Ureg); asm_immediate(1);
+    // Sharp manual format "LOP i": UL is implicit, and the
+    // displacement i is always subtracted from P.
+    asm_mnemonic("LOP"); asm_immediate(1);
 }
 
 union clause ast = LDI : (mode_e, bits(2))
