@@ -48,11 +48,12 @@ make help
 | Path | Contents |
 |---|---|
 | `src/sail/` | The Sail model. `cpu.sail` is the CPU, `list.sail` prints the instruction table. |
-| `src/c/` | The SDL3 PC-1500 emulator: `cpu_main.c` (window, events, host key mapping, the `--ce155`, `--xram` and `--load` options), `pc1500_view.c` (drawing of the display and the keyboard), `pc1500_font.c` (TrueType text, with the vendored `stb_truetype.h`, public domain or MIT), `pc1500_keys.c` (key matrix, tap queue, ON and ALL RESET), `cpu_rts.c` (hooks between the model and the emulator). |
+| `src/c/` | The SDL3 PC-1500 emulator: `cpu_main.c` (window, events, host key mapping, the `--ce155`, `--xram`, `--turbo` and `--load` options), `pc1500_view.c` (drawing of the display and the keyboard), `pc1500_font.c` (TrueType text, with the vendored `stb_truetype.h`, public domain or MIT), `pc1500_keys.c` (key matrix, tap queue, ON and ALL RESET), `cpu_rts.c` (hooks between the model and the emulator). |
 | `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`), and the stubs of the emulator's host functions (`rts_stub.c`). uCsim and the tests use it. See [uCsim interface](#ucsim-interface). |
 | `doc/` | The instruction descriptions of the Sharp manual, transcribed. |
 | `ISA/` | The instruction tables, one for each combination of `V_REGISTER` and `NEW_MNEMONICS`. |
 | `test/` | The tests. See `test/README.md`. |
+| `PERFORMANCE.md` | Speed of the model: measurements, causes, what was done and the next steps. |
 
 ## Known differences from the manual
 
@@ -106,6 +107,7 @@ The emulator takes these options before the Sail options (`-b`, ...):
 |---|---|---|
 | `--ce155` | `CE155=1` | Plug in the CE-155 RAM module |
 | `--xram` | `XRAM=1` | Extended RAM: 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH (development option) |
+| `--turbo` | `TURBO=1` | Run as fast as the host can. Without it, the CPU runs at its 1.3 MHz clock |
 | `--load ADDR,FILE` | `LOAD=ADDR,FILE ...` | Write FILE into memory (ME0) at ADDR before the first instruction. Up to 8 |
 
 Sail's own `-b ADDR,FILE` loads before the model's memory initialisation, which fills 0000H-7FFFH. So `-b` is only good for the ROM. `--load` writes after that initialisation, so the contents are in RAM when the CPU starts. The ROM's cold start and ALL RESET leave them in place. For example, `forth/cam5801-12` (`make sail`) puts CamelForth at 3800H this way, and you start it from BASIC with `CALL &3800`.

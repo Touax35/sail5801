@@ -59,14 +59,18 @@ ROM_FILE ?= etc/PC-1500.ROM
 # ME0 areas 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH.
 # LOAD is a list of ADDR,FILE written into memory after its initialisation,
 # before the first instruction, e.g. LOAD=0x3800,prog.bin
+# TURBO=1 runs as fast as the host can, instead of at the 1.3 MHz of the CPU.
 CE155 ?= 0
 XRAM ?= 0
+TURBO ?= 0
 LOAD ?=
-RUN_OPTS := $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(foreach l,$(LOAD),--load $(l))
+RUN_OPTS := $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
 
 SAIL_DIR ?= $(shell opam var sail:share 2>/dev/null)
 SAIL ?= $(shell opam var sail:bin 2>/dev/null)/sail
-SAIL_FLAGS := -c --c-no-main --c-include cpu_rts.h $(SAIL_DEFINES)
+# -O: the C backend reuses its temporaries instead of a malloc (GMP) for each
+# one; about 9x faster. See PERFORMANCE.md.
+SAIL_FLAGS := -c -O --c-no-main --c-include cpu_rts.h $(SAIL_DEFINES)
 SAIL_SOURCES := $(wildcard src/sail/*.sail)
 SAIL_LIB_SRC := $(wildcard $(SAIL_DIR)/lib/*.c)
 
@@ -179,6 +183,7 @@ help:
 	@echo "Emulator (make run) options:"
 	@echo "  CE155=1                     Plug in a CE-155 8 KB RAM module"
 	@echo "  XRAM=1                      Extended RAM (development option)"
+	@echo "  TURBO=1                     Do not hold the CPU to its 1.3 MHz clock"
 	@echo "  LOAD=ADDR,FILE ...          Fill memory with FILE at ADDR before the start"
 	@echo ""
 	@echo "Other variables: ROM_FILE, CC, CFLAGS, TEST_ARGS"

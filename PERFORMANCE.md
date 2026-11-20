@@ -1,0 +1,163 @@
+# Performance of the Sail LH5801 model
+
+## Status
+
+| Step | State |
+|---|---|
+| 1. Sail C backend with `-O` | Done |
+| 2. Throttle to 1.3 MHz instead of `SDL_Delay(0)` per instruction, `--turbo` | Done |
+| 3. Pre-decoded opcode table | Next |
+| 4. Chip-select table per page | Optional |
+| 5. Micro-cleanups (`int` → bits) | Optional |
+| uCsim: `-O` in its own Sail rule | Open (see [uCsim](#ucsim)) |
+
+`make test` (runner self-test, strict and V models) and `isa-check` pass after steps 1 and 2.
+
+## Measurements
+
+The numbers come from a headless loop of `lh5801_step()` on `etc/PC-1500.ROM`: 3 million instructions, Apple Silicon, `cc -O2`. See [Benchmark](#benchmark).
+
+| Build | Instructions/s | Real PC-1500 = ×1 (1.3 MHz) |
+|---|---|---|
+| Sail without `-O` (before) | 65,600 | ×0.53 |
+| Same, plus `SDL_Delay(0)` per instruction, as the old `cpu_run` | 62,800 | ×0.51 |
+| **Sail with `-O` (now)** | **623,000** | **×5.08** |
+
+The standalone emulator (`make run`) now holds 1.3 MHz: in 8 s of wall time it shows 7 emulated seconds, the 8th not yet printed. With `--turbo` it shows 38 emulated seconds in 8 s, about ×4.75.
+
+## Causes, in order of weight
+
+1. **The Sail C backend ran without `-O`.** Every temporary bit vector or integer was a GMP `lbits`/`sail_int`, with a `malloc` and a `free` each time. The profile was mostly `malloc`, `free` and `__gmpz_*`. With `-O`, Sail keeps these temporaries in reused globals (`RECREATE`) and does the 16-bit arithmetic natively. The gain is ×9.5. *Fixed (step 1).*
+2. **Decode is a linear chain of about 211 clauses**: 133 `decode` and 78 `decode_FD` in `src/sail/cpu_instruction.sail`. Sail tries them in order for each instruction, and the invalid-opcode clauses come first. A hex-literal clause (`decode 0x30`) compiles to a native `==`. A binary or concatenation pattern (`0b0 @ 0b0 @ reg @ 0b0100`, `0b11111000`) compiles to a GMP `eq_bits`, even with `-O`. With `-O`, `decode` and `decode_FD` take about 42% of the time. *Step 3.*
+3. **Address decoding is modelled gate by gate on every bus access.** Each read and write goes through `chip_select`, then `TC40H139`/`TC40H138`, then `decode_region`. This is about 17% with `-O`. *Step 4.*
+4. **`SDL_Delay(0)` after every instruction** in `cpu_run` was a system call of about 0.7 µs. With `-O` an instruction takes about 1.6 µs, so the delay would have been about 40% of the time. There was also no real-time clock, so a faster model would have run the PC-1500 too fast. *Fixed (step 2).*
+5. **Minor costs**: `execute` returns `int` (a GMP `sail_int`), `inst_read(int)` uses `get_slice_int`, and `lh5801_flat_mem() == 0b1` is a GMP compare on every access. *Step 5.*
+
+Two Sail options don't help. With Sail 0.20.1, `--Ofixed-bits` and `--Ofixed-int` generate C that does not compile.
+
+## Done
+
+### 1. Sail C backend with `-O`
+
+`Makefile`: `SAIL_FLAGS := -c -O --c-no-main --c-include cpu_rts.h $(SAIL_DEFINES)`. This covers the emulator, the test model (`lh_` prefix) and the instruction-table program.
+
+### 2. Throttle instead of `SDL_Delay(0)` per instruction
+
+- `src/sail/cpu.sail`: `cpu_run` adds up the cycles of each instruction. When it reaches `throttle_slice` (13,000 cycles, 10 ms at 1.3 MHz), it calls `host_throttle_c(cycles)` once.
+- `src/c/cpu_rts.c`: `host_throttle_c` adds the cycles to the emulated time and sleeps (`SDL_DelayNS`) while the emulation is ahead of `SDL_GetTicksNS()`. If it falls more than 100 ms behind (the host was busy, or the window was dragged), it drops that time instead of running flat out to catch up.
+- `--turbo` (`make run TURBO=1`, option of `src/c/cpu_main.c`) skips the sleep.
+- `src/ucsim/rts_stub.c`: `host_throttle_c` does nothing in the headless builds. uCsim and the tests step the model themselves.
+- `SDL_Delay()` is still called per instruction in the `LOG_LEVEL_ALL` trace loop. That mode is slow anyway, and its pace follows `pockemul.json`.
+
+## Next: 3. Pre-decoded opcode table
+
+**Why it is safe.**
+- `decode` and `decode_FD` depend only on the byte, because the build options are fixed at compile time with `$ifdef`.
+- All 61 `ast` constructors carry only fixed-width fields, so copying an `ast` is a plain C struct copy.
+- So a table computed once from the existing clauses gives exactly the same result.
+
+**What does not change.**
+- The clauses in `cpu_instruction.sail` stay the one definition of the instruction set.
+- `list.sail` keeps calling `decode` directly, so `make list` and `isa-check` test the clauses themselves.
+- `execute` is unchanged.
+
+**Code.** This touches one file, `src/sail/cpu.sail`: about 25 lines added and 3 changed. Put this after `$include "cpu_instruction.sail"`:
+
+```sail
+// Decode tables. decode and decode_FD depend only on the byte, so each is
+// evaluated once for the 256 values instead of scanning the clauses of
+// cpu_instruction.sail (about 211) at each instruction. The clauses stay
+// the definition: list.sail and isa-check call decode directly.
+register decode_table    : vector(256, option(ast)) = vector_init(None())
+register decode_FD_table : vector(256, option(ast)) = vector_init(None())
+register decode_ready    : bool = false
+
+val decode_init : unit -> unit
+function decode_init() = {
+    foreach (i from 0 to 255) {
+        let b : bits(8) = get_slice_int(8, i, 0);
+        decode_table[i]    = decode(b);
+        decode_FD_table[i] = decode_FD(b);
+    };
+    decode_ready = true;
+}
+```
+
+In `fetch_decode_execute`:
+
+```sail
+    if not_bool(decode_ready) then decode_init();   // first instruction only
+    ...
+        x = decode_FD_table[unsigned(instr)];       // was decode_FD(instr)
+    } else {
+        x = decode_table[unsigned(instr)];          // was decode(instr)
+    };
+```
+
+- The tables fill themselves on the first instruction. So `main`, uCsim's `lh5801_model_init` and `lh5801_test` need no change, and the uCsim interface stays the same.
+- In the generated C, `unsigned(instr)` should be a native `int64_t` index (range 0 to 255) and the lookup a plain array access, with no `sail_int`. Check this.
+- Sail might reject `vector_init(None())` as the initial value of a register. If so, fill each table from a `vector_init` inside `decode_init` instead.
+
+**Expected gain.** Decode is about 42% of the time, so about ×1.6: from about 620,000 to about 1,000,000 instructions/s headless.
+
+## Optional
+
+### 4. Chip-select table per page
+
+`chip_select(me, addr)` depends only on `me`, `addr[15..11]` and `addr[8]`. Compute a table of 2 × 64 `chip_select_b` once the `ce155`/`xram` flags are known, and look it up in `bus_read`/`bus_write`. Keep `TC40H139`/`TC40H138` as the code that builds the table, so the address decoder of the service manual stays readable.
+
+### 5. Micro-cleanups
+
+- `inst_read : bits(16) -> bits(8)`: the offset as bits, not `int`.
+- `lh5801_flat_mem` returns `bool`.
+- Return the cycles as `range(0, 255)` or `bits(8)` instead of `int`. This changes `lh5801_step` in `src/ucsim/lh5801_model.c`, so check the uCsim interface.
+
+## uCsim
+
+uCsim does not use this Makefile's `SAIL_FLAGS`. It runs Sail itself in `git-mirror/sim/ucsim/src/sims/lh5801.src/Makefile.in` (`-c --c-no-main --c-prefix lh_`, without `-O`), so it still builds the slow model. To get the ×9.5 there:
+1. Add `-O` to that rule.
+2. Rebuild uCsim.
+3. Run `--smoke` and the LH5801 regression suite.
+
+## Benchmark
+
+Build and run (bash):
+
+```sh
+SD=$(opam var sail:share)
+INC="$(pkg-config --cflags gmp) -I$SD/lib -Isrc/c -Isrc/ucsim"
+make build/strict/lh5801_test       # builds build/strict/model/cpu_sail.c
+cc -O2 -w $INC -Ibuild/strict/model build/strict/model/cpu_sail.c bench.c \
+   src/ucsim/lh5801_model.c src/ucsim/rts_stub.c src/c/cpu_mem.c $SD/lib/*.c \
+   -lz $(pkg-config --libs gmp) -o bench
+./bench etc/PC-1500.ROM 3000000
+```
+
+`bench.c` (not in the repository):
+
+```c
+#include <stdio.h>
+#include <time.h>
+#include "cpu_sail.h"
+#include "lh5801_model.h"
+#include "rts.h"
+
+int main(int argc, char **argv)
+{
+  long n = argc > 2 ? atol(argv[2]) : 3000000, cyc = 0;
+  lh5801_model_init();
+  FILE *f = fopen(argv[1], "rb"); int c; unsigned a = 0xC000;
+  while ((c = fgetc(f)) != EOF) write_mem(a++, c);
+  fclose(f);
+  lh5801_reset((read_mem(0xFFFE) << 8) | read_mem(0xFFFF));
+  struct timespec t0, t1; clock_gettime(CLOCK_MONOTONIC, &t0);
+  for (long i = 0; i < n; i++) { int r = lh5801_step(); if (r < 0) break; cyc += r; }
+  clock_gettime(CLOCK_MONOTONIC, &t1);
+  double s = (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) / 1e9;
+  printf("%.0f instr/s, x%.2f real\n", n / s, cyc / s / 1.3e6);
+}
+```
+
+To profile on macOS, run the benchmark with more instructions, then `sample <pid> 6`.
+
+To check the emulator's clock, run `make run` for a few seconds. It prints `time N` once per emulated second.

@@ -4,7 +4,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 */
 
-/* Host functions of the standalone emulator: JSON log, SDL delay, and
+/* Host functions of the standalone emulator: JSON log, SDL delay, throttle and
    the host poll (ON/BREAK key, ALL RESET). The uCsim build and the test
    runners step the model themselves and do not link SDL; the poll
    returns 0, so no key is down and no reset is requested. */
@@ -46,6 +46,12 @@ uint64_t int_json_get_field(const_sail_string item)
 unit SDL_Delay_c(unit u)
 {
   (void)u;
+  return UNIT;
+}
+
+unit host_throttle_c(uint64_t cycles)
+{
+  (void)cycles;
   return UNIT;
 }
 

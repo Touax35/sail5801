@@ -9,6 +9,11 @@
 - `PSH V` (FD B8) and `POP V` (FD 3A) are instructions only with `V_REGISTER=1`. Before, they were always decoded.
 - Each combination of options is built in its own directory, `build/<options>/`.
 
+### Speed
+
+- Sail generates the C with `-O`. The temporaries of the C backend are reused instead of a GMP allocation each. The model runs about 9.5 times faster: 623,000 instructions per second instead of 65,600 on the PC-1500 ROM (headless, Apple Silicon). See `PERFORMANCE.md`.
+- The emulator no longer calls `SDL_Delay(0)` after each instruction. It runs at the 1.3 MHz of the CPU: after each slice of 13,000 cycles (10 ms) it sleeps until the host clock catches up. Before, it ran at about half the real speed. `--turbo` (`make run TURBO=1`) runs as fast as the host can, about 5 times the real speed.
+
 ### Corrections to follow the manual
 
 - `AM1` writes A to TM0..TM7 and 1 to TM8. Before, it set the DISP flip-flop and did not change TM.

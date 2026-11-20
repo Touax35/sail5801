@@ -100,6 +100,11 @@ function interrupt(ir) = {
 }
 
 val SDL_Delay = pure { _: "SDL_Delay_c" } : unit -> unit
+// Holds the standalone emulator to the speed of the CPU: called once for
+// each slice of about 10 ms of emulated time (cycles of the slice), it
+// sleeps while the emulation is ahead of the host clock.
+val host_throttle_c = impure { _: "host_throttle_c" } : bits(32) -> unit
+let throttle_slice : int = 13000 // cycles, 10 ms at 1.3 MHz
 // Host inputs of the standalone emulator, read once per instruction:
 // bit 0 = ON/BREAK key level (LH5810 PB7), bit 1 = ALL RESET request.
 val host_poll_c = impure { _: "host_poll_c" } : unit -> bits(8)
@@ -213,10 +218,10 @@ $else // not LOG_LEVEL_ALL
     function cpu_run(limit) = {
         var time : int = 0;
         var cycle : int = 0;
+        var slice_cycle : int = 0;
         var cont : bool = true;
 
         while cont do {
-            SDL_Delay();
             let host : bits(8) = host_poll_c();
             if host[1] == 0b1 then {
                 cpu_reset();
@@ -229,7 +234,12 @@ $else // not LOG_LEVEL_ALL
                 cont = false;
             } else {
                 cycle = cycle + c;
+                slice_cycle = slice_cycle + c;
                 cont = true;
+            };
+            if slice_cycle >= throttle_slice then {
+                host_throttle_c(get_slice_int(32, slice_cycle, 0));
+                slice_cycle = 0;
             };
             if cycle > 1300000 then {
                 time = time + 1;

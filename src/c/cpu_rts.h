@@ -34,6 +34,9 @@ unit str_json_get_field(const_sail_string *data, const_sail_string item);
 uint64_t int_json_get_field(const_sail_string item);
 
 unit SDL_Delay_c(unit u);
+unit host_throttle_c(uint64_t cycles);
+/* Option --turbo: host_throttle_c never sleeps. */
+extern int host_turbo;
 uint64_t host_poll_c(unit u);
 unit host_mem_ready_c(unit u);
 

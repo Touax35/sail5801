@@ -151,3 +151,33 @@ unit SDL_Delay_c(unit u)
     SDL_Delay(0);
     return UNIT;
 }
+
+/* Clock of the LH5801 in the PC-1500. */
+#define CPU_HZ 1300000u
+/* Behind the host clock by more than this (the host was busy, or the
+   window was dragged): give up the lost time instead of running flat out
+   to catch it up. */
+#define THROTTLE_MAX_LAG_NS 100000000u
+
+int host_turbo;
+
+/* Called by cpu_run after each slice of cycles: sleeps until the host
+   clock reaches the emulated time. */
+unit host_throttle_c(uint64_t cycles)
+{
+    static Uint64 start_ns;   /* host time of emulated time 0 */
+    static Uint64 emu_ns;     /* emulated time */
+
+    if (host_turbo)
+        return UNIT;
+    Uint64 now = SDL_GetTicksNS();
+    if (start_ns == 0)
+        start_ns = now;
+    emu_ns += cycles * 1000000000u / CPU_HZ;
+    Uint64 host_ns = now - start_ns;
+    if (emu_ns > host_ns)
+        SDL_DelayNS(emu_ns - host_ns);
+    else if (host_ns - emu_ns > THROTTLE_MAX_LAG_NS)
+        start_ns = now - emu_ns;
+    return UNIT;
+}
