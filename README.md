@@ -48,7 +48,7 @@ make help
 | Path | Contents |
 |---|---|
 | `src/sail/` | The Sail model. `cpu.sail` is the CPU, `list.sail` prints the instruction table. |
-| `src/c/` | The SDL3 PC-1500 emulator: `cpu_main.c` (window, events, host key mapping, the `--ce155` and `--load` options), `pc1500_view.c` (drawing of the display and the keyboard), `pc1500_font.c` (TrueType text, with the vendored `stb_truetype.h`, public domain or MIT), `pc1500_keys.c` (key matrix, tap queue, ON and ALL RESET), `cpu_rts.c` (hooks between the model and the emulator). |
+| `src/c/` | The SDL3 PC-1500 emulator: `cpu_main.c` (window, events, host key mapping, the `--ce155`, `--xram` and `--load` options), `pc1500_view.c` (drawing of the display and the keyboard), `pc1500_font.c` (TrueType text, with the vendored `stb_truetype.h`, public domain or MIT), `pc1500_keys.c` (key matrix, tap queue, ON and ALL RESET), `cpu_rts.c` (hooks between the model and the emulator). |
 | `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`), and the stubs of the emulator's host functions (`rts_stub.c`). uCsim and the tests use it. See [uCsim interface](#ucsim-interface). |
 | `doc/` | The instruction descriptions of the Sharp manual, transcribed. |
 | `ISA/` | The instruction tables, one for each combination of `V_REGISTER` and `NEW_MNEMONICS`. |
@@ -94,6 +94,7 @@ After a change to these files or to the Sail model, rebuild uCsim (`make` in `gi
 Optional, off by default:
 
 - A CE-155 8 KB RAM module (`--ce155`, or `make run CE155=1`). It adds RAM at 3800H-3FFFH (module area) and 4800H-5FFFH (S1 to S3 of the address decoder), so that RAM runs from 3800H to 5FFFH with the internal 4000H-47FFH.
+- Extended RAM (`--xram`, or `make run XRAM=1`). This is a development option, not a real module. It puts RAM in the open-bus ME0 areas 0000H-3FFFH, 4800H-6FFFH (S1 to S5) and 8000H-BFFFH. RAM then runs from 0000H to 6FFFH, plus 16 KB at 8000H. `forth/forthsh` (`make sail`) uses it.
 
 The LH5810 serial interface, the clock chip, the printer and the battery indicator are not emulated.
 
@@ -104,6 +105,7 @@ The emulator takes these options before the Sail options (`-b`, ...):
 | Option | `make run` variable | Effect |
 |---|---|---|
 | `--ce155` | `CE155=1` | Plug in the CE-155 RAM module |
+| `--xram` | `XRAM=1` | Extended RAM: 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH (development option) |
 | `--load ADDR,FILE` | `LOAD=ADDR,FILE ...` | Write FILE into memory (ME0) at ADDR before the first instruction. Up to 8 |
 
 Sail's own `-b ADDR,FILE` loads before the model's memory initialisation, which fills 0000H-7FFFH. So `-b` is only good for the ROM. `--load` writes after that initialisation, so the contents are in RAM when the CPU starts. The ROM's cold start and ALL RESET leave them in place. For example, `forth/cam5801-12` (`make sail`) puts CamelForth at 3800H this way, and you start it from BASIC with `CALL &3800`.

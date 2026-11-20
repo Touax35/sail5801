@@ -13,6 +13,7 @@ static lh5801_display_fn display_hook;
 static lh5801_in_fn in_hook;
 static int flat_mem;
 static int ce155;
+static int xram;
 
 void lh5801_set_flat_mem(int on)
 {
@@ -34,6 +35,17 @@ uint64_t lh5801_ce155(uint64_t unit)
 {
   (void) unit;
   return ce155 ? 1 : 0;
+}
+
+void lh5801_set_xram(int on)
+{
+  xram = on;
+}
+
+uint64_t lh5801_xram(uint64_t unit)
+{
+  (void) unit;
+  return xram ? 1 : 0;
 }
 
 void lh5801_set_mem_hooks(lh5801_mem_read_fn rd, lh5801_mem_write_fn wr)

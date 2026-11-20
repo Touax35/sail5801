@@ -31,6 +31,11 @@ uint64_t lh5801_flat_mem(uint64_t unit);
    lh5801_ce155(). */
 void lh5801_set_ce155(int on);
 uint64_t lh5801_ce155(uint64_t unit);
+/* Non-zero: extended RAM, a development option that is not a real module:
+   RAM in the open-bus ME0 areas 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH.
+   Only used by the PC-1500 decode. Sail calls lh5801_xram(). */
+void lh5801_set_xram(int on);
+uint64_t lh5801_xram(uint64_t unit);
 /* IN port value for one key code (uCsim KEY register). */
 uint64_t lh5801_key_matrix(uint64_t key, uint64_t pa);
 

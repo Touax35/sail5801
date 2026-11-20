@@ -271,6 +271,8 @@ int emulator_thread(void *arg)
 /* Takes the emulator's own options out of argv, so that the Sail main
    (getopt) sees only its options:
      --ce155           plug in a CE-155 8 KB RAM module
+     --xram            extended RAM (development option, not a real module):
+                       ME0 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH
      --load ADDR,FILE  write FILE at ADDR (ME0) after mem_init; repeatable
    Returns the new argc, or -1 on a bad option. */
 static int take_host_options(int argc, char *argv[])
@@ -279,6 +281,8 @@ static int take_host_options(int argc, char *argv[])
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--ce155") == 0) {
             lh5801_set_ce155(1);
+        } else if (strcmp(argv[i], "--xram") == 0) {
+            lh5801_set_xram(1);
         } else if (strcmp(argv[i], "--load") == 0) {
             char *cp;
             uint64_t addr;

@@ -55,11 +55,14 @@ ROM_FILE ?= etc/PC-1500.ROM
 
 # Machine options of the emulator (not CPU options: same build directory).
 # CE155=1 plugs in a CE-155 8 KB RAM module (3800H-3FFFH, 4800H-5FFFH).
+# XRAM=1 is a development option, not a real module: RAM in the open-bus
+# ME0 areas 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH.
 # LOAD is a list of ADDR,FILE written into memory after its initialisation,
 # before the first instruction, e.g. LOAD=0x3800,prog.bin
 CE155 ?= 0
+XRAM ?= 0
 LOAD ?=
-RUN_OPTS := $(if $(filter 1,$(CE155)),--ce155) $(foreach l,$(LOAD),--load $(l))
+RUN_OPTS := $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(foreach l,$(LOAD),--load $(l))
 
 SAIL_DIR ?= $(shell opam var sail:share 2>/dev/null)
 SAIL ?= $(shell opam var sail:bin 2>/dev/null)/sail
@@ -175,6 +178,7 @@ help:
 	@echo ""
 	@echo "Emulator (make run) options:"
 	@echo "  CE155=1                     Plug in a CE-155 8 KB RAM module"
+	@echo "  XRAM=1                      Extended RAM (development option)"
 	@echo "  LOAD=ADDR,FILE ...          Fill memory with FILE at ADDR before the start"
 	@echo ""
 	@echo "Other variables: ROM_FILE, CC, CFLAGS, TEST_ARGS"

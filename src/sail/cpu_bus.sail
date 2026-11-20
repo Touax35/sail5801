@@ -78,7 +78,9 @@ function decode_region(cs, me, addr) = {
     if cs[Y0] == 0b0 then {
         // Module area (0000H-3FFFH). The CE-155 8 KB RAM module puts 2 KB
         // of its RAM at 3800H-3FFFH, under the internal RAM.
-        if (lh5801_ce155() == 0b1) & (me == ME0) & (addr[15..11] == 0b00111) then
+        if (lh5801_xram() == 0b1) & (me == ME0) then
+            RAM(me, real_addr)
+        else if (lh5801_ce155() == 0b1) & (me == ME0) & (addr[15..11] == 0b00111) then
             RAM(me, real_addr)
         else
             OPEN_BUS()
@@ -89,6 +91,10 @@ function decode_region(cs, me, addr) = {
 
         } else if (lh5801_ce155() == 0b1) & ((cs[S1] == 0b0) | (cs[S2] == 0b0) | (cs[S3] == 0b0)) then {
             // Optional user RAM (4800H-5FFFH): the other 6 KB of the CE-155.
+            RAM(me, real_addr)
+
+        } else if (lh5801_xram() == 0b1) & ((cs[S1] == 0b0) | (cs[S2] == 0b0) | (cs[S3] == 0b0) | (cs[S4] == 0b0) | (cs[S5] == 0b0)) then {
+            // Extended RAM (development option): 4800H-6FFFH.
             RAM(me, real_addr)
 
         } else if cs[S6] == 0b0 then {
@@ -107,7 +113,11 @@ function decode_region(cs, me, addr) = {
         }
 
     } else if cs[Y2] == 0b0 then {
-        OPEN_BUS()
+        // Extended RAM (development option): 8000H-BFFFH.
+        if (lh5801_xram() == 0b1) & (me == ME0) then
+            RAM(me, real_addr)
+        else
+            OPEN_BUS()
 
     } else if cs[Y3] == 0b0 then {
         if me == ME0 then

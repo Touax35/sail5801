@@ -12,6 +12,9 @@ val lh5801_flat_mem = impure { _: "lh5801_flat_mem" } : unit -> bits(1)
 /* The standalone emulator sets this when a CE-155 8 KB RAM module is plugged
    in: RAM at 3800H-3FFFH and 4800H-5FFFH (ME0). */
 val lh5801_ce155 = impure { _: "lh5801_ce155" } : unit -> bits(1)
+/* Development option of the standalone emulator, not a real module: RAM in
+   the open-bus ME0 areas 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH. */
+val lh5801_xram = impure { _: "lh5801_xram" } : unit -> bits(1)
 val display_write_c = pure { _: "display_write_c" } : (bits(16), bits(8)) -> unit
 val IN_port_read_c = impure { _: "IN_port_read_c" } : bits(8) -> bits(8)
 
