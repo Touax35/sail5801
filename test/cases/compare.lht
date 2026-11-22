@@ -118,11 +118,26 @@ test cpi_yl_greater
   expect T.C=1 T.H=1 PC=4002
 end
 
+# 30 + AF + 1 = E0
+test cpi_yh_less
+  reg PC=4000 Y=3000 T.C=1
+  mem 4000: 5C 50
+  step
+  expect T.C=0 T.H=1 PC=4002
+end
+
 test cpi_uh_greater
   reg PC=4000 U=5000
   mem 4000: 6C 30
   step
   expect T.C=1 T.H=1 PC=4002
+end
+
+test cpi_ul_equal
+  reg PC=4000 U=0042
+  mem 4000: 6E 42
+  step
+  expect T.C=1 T.Z=1 T.H=1 PC=4002
 end
 
 test cin_equal_then_increments_x

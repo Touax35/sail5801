@@ -120,6 +120,13 @@ test cpi_vl_equal
   expect T.C=1 T.Z=1 T.H=1 PC=4002
 end
 
+test cpi_vh_greater
+  reg PC=4000 V=5000
+  mem 4000: 7C 30
+  step
+  expect T.C=1 T.H=1 PC=4002
+end
+
 test lin_v
   reg PC=4000 V=5000
   mem 4000: 75

@@ -5,7 +5,7 @@
 # "make test" runs this directory only with V_REGISTER=0.
 
 # V_REGISTER=1 makes these LDA VL, LDA VH, STA VL, STA VH, INC V, LDI VL,
-# ADC (V), PSH V, POP V, LDX V, STX V and ADR V.
+# CPI VH, CPI VL, ADC (V), PSH V, POP V, LDX V, STX V and ADR V.
 test strict_34_is_not_lda_vl
   reg PC=4000 V=1234
   mem 4000: 34
@@ -44,6 +44,20 @@ end
 test strict_7a_is_not_ldi_vl
   reg PC=4000
   mem 4000: 7A 56
+  step
+  expect PC=4001 cycles=0
+end
+
+test strict_7c_is_not_cpi_vh
+  reg PC=4000 V=5000
+  mem 4000: 7C 30
+  step
+  expect PC=4001 cycles=0
+end
+
+test strict_7e_is_not_cpi_vl
+  reg PC=4000 V=0050
+  mem 4000: 7E 50
   step
   expect PC=4001 cycles=0
 end
