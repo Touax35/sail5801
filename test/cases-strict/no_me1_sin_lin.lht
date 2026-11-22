@@ -1,0 +1,117 @@
+# Strict configuration: SIN, SDE, LIN and LDE on ME1 are not
+# instructions. The step returns 0 cycles and only the program counter
+# changes. V_REGISTER=1 makes these SIN #X ... LDE #V.
+#
+# "make test" runs this directory only with V_REGISTER=0.
+
+test strict_fd_41_is_not_sin_x_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 41
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_43_is_not_sde_x_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 43
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_45_is_not_lin_x_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 45
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_47_is_not_lde_x_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 47
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_51_is_not_sin_y_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 51
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_53_is_not_sde_y_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 53
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_55_is_not_lin_y_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 55
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_57_is_not_lde_y_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 57
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_61_is_not_sin_u_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 61
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_63_is_not_sde_u_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 63
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_65_is_not_lin_u_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 65
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_67_is_not_lde_u_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 67
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_71_is_not_sin_v_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 71
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_73_is_not_sde_v_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 73
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_75_is_not_lin_v_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 75
+  step
+  expect PC=4002 cycles=0
+end
+
+test strict_fd_77_is_not_lde_v_me1
+  reg PC=4000 A=5A X=5000 Y=5000 U=5000 V=5000
+  mem 4000: FD 77
+  step
+  expect PC=4002 cycles=0
+end

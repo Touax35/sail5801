@@ -14,7 +14,7 @@ val asm : ast -> unit
 val execute : ast -> int
 
 union clause ast = INVALID : (ME_e, bits(8))
-$ifndef VEJ_ON_INTERRUPT_VECTORS
+$ifndef V_REGISTER
 // VEJ F8, FA ,FC ,FE are invalid
 function clause decode 0b11111000 = Some(INVALID(ME0, 0b11111000))
 function clause decode 0b11111010 = Some(INVALID(ME0, 0b11111010))
@@ -83,6 +83,22 @@ function clause decode_FD 0x7F = Some(INVALID(ME0, 0x7F))
 function clause decode_FD 0xB8 = Some(INVALID(ME0, 0xB8)) // PSH V
 function clause decode_FD 0xBC = Some(INVALID(ME0, 0xBC))
 function clause decode_FD 0xFA = Some(INVALID(ME0, 0xFA))
+function clause decode_FD 0x41 = Some(INVALID(ME0, 0x41)) // SIN #X
+function clause decode_FD 0x43 = Some(INVALID(ME0, 0x43)) // SDE #X
+function clause decode_FD 0x45 = Some(INVALID(ME0, 0x45)) // LIN #X
+function clause decode_FD 0x47 = Some(INVALID(ME0, 0x47)) // LDE #X
+function clause decode_FD 0x51 = Some(INVALID(ME0, 0x51)) // SIN #Y
+function clause decode_FD 0x53 = Some(INVALID(ME0, 0x53)) // SDE #Y
+function clause decode_FD 0x55 = Some(INVALID(ME0, 0x55)) // LIN #Y
+function clause decode_FD 0x57 = Some(INVALID(ME0, 0x57)) // LDE #Y
+function clause decode_FD 0x61 = Some(INVALID(ME0, 0x61)) // SIN #U
+function clause decode_FD 0x63 = Some(INVALID(ME0, 0x63)) // SDE #U
+function clause decode_FD 0x65 = Some(INVALID(ME0, 0x65)) // LIN #U
+function clause decode_FD 0x67 = Some(INVALID(ME0, 0x67)) // LDE #U
+function clause decode_FD 0x71 = Some(INVALID(ME0, 0x71)) // SIN #V
+function clause decode_FD 0x73 = Some(INVALID(ME0, 0x73)) // SDE #V
+function clause decode_FD 0x75 = Some(INVALID(ME0, 0x75)) // LIN #V
+function clause decode_FD 0x77 = Some(INVALID(ME0, 0x77)) // LDE #V
 $endif
 
 union clause ast = LDA : (ME_e, mode_e, bits(2))
@@ -359,33 +375,35 @@ function clause asm(LDI(mode, reg)) = {
     };
 }
 
-union clause ast = SIN_SDE : (op_e, bits(2))
-function clause decode 0b01 @ reg : bits(2) @ 0b0001 = Some(SIN_SDE(SIN, reg))
-function clause decode 0b01 @ reg : bits(2) @ 0b0011 = Some(SIN_SDE(SDE, reg))
-function clause execute(SIN_SDE(direction, reg)) = {
+union clause ast = SIN_SDE : (ME_e, op_e, bits(2))
+function clause decode 0b01 @ reg : bits(2) @ 0b0001 = Some(SIN_SDE(ME0, SIN, reg))
+function clause decode 0b01 @ reg : bits(2) @ 0b0011 = Some(SIN_SDE(ME0, SDE, reg))
+function clause decode_FD 0b01 @ reg : bits(2) @ 0b0001 = Some(SIN_SDE(ME1, SIN, reg))
+function clause decode_FD 0b01 @ reg : bits(2) @ 0b0011 = Some(SIN_SDE(ME1, SDE, reg))
+function clause execute(SIN_SDE(me, direction, reg)) = {
     match reg_m(reg) {
         Xreg => {
-            bus_write(ME0, cpu.X, cpu.A);
+            bus_write(me, cpu.X, cpu.A);
             match direction {SIN => cpu.X = add16(cpu.X, 0x01), SDE => cpu.X = sub16(cpu.X, 0x01),}
         },
         Yreg => {
-            bus_write(ME0, cpu.Y, cpu.A);
+            bus_write(me, cpu.Y, cpu.A);
             match direction {SIN => cpu.Y = add16(cpu.Y, 0x01), SDE => cpu.Y = sub16(cpu.Y, 0x01),}
         },
         Ureg => {
-            bus_write(ME0, cpu.U, cpu.A);
+            bus_write(me, cpu.U, cpu.A);
             match direction {SIN => cpu.U = add16(cpu.U, 0x01), SDE => cpu.U = sub16(cpu.U, 0x01),}
         },
         Vreg => {
-            bus_write(ME0, cpu.V, cpu.A);
+            bus_write(me, cpu.V, cpu.A);
             match direction {SIN => cpu.V = add16(cpu.V, 0x01), SDE => cpu.V = sub16(cpu.V, 0x01),}
         },
     };
     cpu.PC = cpu.PC + 1;
-    return 6;
+    return 6 + ME_count_m(me);
 }
-function clause asm(SIN_SDE(direction, reg)) = {
-    asm_mnemonic(op_s(direction)); asm_register(reg_m(reg));
+function clause asm(SIN_SDE(me, direction, reg)) = {
+    asm_mnemonic(op_s(direction)); asm_me(me); asm_register(reg_m(reg));
 }
 
 union clause ast = LDX : (bits(3))
@@ -454,34 +472,36 @@ function clause asm(STX(reg)) = {
     };
 }
 
-union clause ast = LIN_LDE : (op_e, bits(2))
-function clause decode 0b01 @ reg : bits(2) @ 0b0101 = Some(LIN_LDE(LIN, reg))
-function clause decode 0b01 @ reg : bits(2) @ 0b0111 = Some(LIN_LDE(LDE, reg))
-function clause execute(LIN_LDE(direction, reg)) = {
+union clause ast = LIN_LDE : (ME_e, op_e, bits(2))
+function clause decode 0b01 @ reg : bits(2) @ 0b0101 = Some(LIN_LDE(ME0, LIN, reg))
+function clause decode 0b01 @ reg : bits(2) @ 0b0111 = Some(LIN_LDE(ME0, LDE, reg))
+function clause decode_FD 0b01 @ reg : bits(2) @ 0b0101 = Some(LIN_LDE(ME1, LIN, reg))
+function clause decode_FD 0b01 @ reg : bits(2) @ 0b0111 = Some(LIN_LDE(ME1, LDE, reg))
+function clause execute(LIN_LDE(me, direction, reg)) = {
     match reg_m(reg) {
         Xreg => {
-            cpu.A = bus_read(ME0, cpu.X);
+            cpu.A = bus_read(me, cpu.X);
             cpu.X = match direction {LIN => add16(cpu.X, 0x01), LDE => sub16(cpu.X, 0x01),}
         },
         Yreg => {
-            cpu.A = bus_read(ME0, cpu.Y);
+            cpu.A = bus_read(me, cpu.Y);
             cpu.Y = match direction {LIN => add16(cpu.Y, 0x01), LDE => sub16(cpu.Y, 0x01),}
         },
         Ureg => {
-            cpu.A = bus_read(ME0, cpu.U);
+            cpu.A = bus_read(me, cpu.U);
             cpu.U = match direction {LIN => add16(cpu.U, 0x01), LDE => sub16(cpu.U, 0x01),}
         },
         Vreg => {
-            cpu.A = bus_read(ME0, cpu.V);
+            cpu.A = bus_read(me, cpu.V);
             cpu.V = match direction {LIN => add16(cpu.V, 0x01), LDE => sub16(cpu.V, 0x01),}
         },
     };
     check_Z(cpu.A);
     cpu.PC = cpu.PC + 1;
-    return 6;
+    return 6 + ME_count_m(me);
 }
-function clause asm(LIN_LDE(direction, reg)) = {
-    asm_mnemonic(op_s(direction)); asm_register(reg_m(reg));
+function clause asm(LIN_LDE(me, direction, reg)) = {
+    asm_mnemonic(op_s(direction)); asm_me(me); asm_register(reg_m(reg));
 }
 
 union clause ast = TIN : unit

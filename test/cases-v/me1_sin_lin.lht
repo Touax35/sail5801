@@ -1,0 +1,143 @@
+# V_REGISTER=1: SIN, SDE, LIN and LDE on ME1 (FD 41 to FD 77).
+# These opcodes are an extension. They are not in the Sharp manual.
+# The FD prefix moves the memory access to ME1, as it does for the other
+# (X), (Y) and (U) instructions. The pointer and the Z flag change as in
+# the ME0 instruction. No cycle count: the manual has none for these
+# opcodes (the model gives the ME0 count + 4, like the other ME1
+# instructions).
+#
+# "make test" runs this directory only with V_REGISTER=1.
+
+test sin_x_me1_stores_then_increments
+  reg PC=4000 A=5A X=5000
+  mem 4000: FD 41
+  step
+  expect X=5001 PC=4002
+  expect mem1 5000: 5A
+end
+
+test sde_x_me1_stores_then_decrements
+  reg PC=4000 A=5A X=5000
+  mem 4000: FD 43
+  step
+  expect X=4FFF PC=4002
+  expect mem1 5000: 5A
+end
+
+test lin_x_me1_loads_then_increments
+  reg PC=4000 X=5000
+  mem 4000: FD 45
+  mem 5000: 11
+  mem1 5000: 5A
+  step
+  expect A=5A X=5001 PC=4002
+end
+
+test lde_x_me1_loads_then_decrements
+  reg PC=4000 X=5000
+  mem 4000: FD 47
+  mem 5000: 11
+  mem1 5000: 5A
+  step
+  expect A=5A X=4FFF PC=4002
+end
+
+test sin_y_me1_stores_then_increments
+  reg PC=4000 A=5A Y=5000
+  mem 4000: FD 51
+  step
+  expect Y=5001 PC=4002
+  expect mem1 5000: 5A
+end
+
+test sde_y_me1_stores_then_decrements
+  reg PC=4000 A=5A Y=5000
+  mem 4000: FD 53
+  step
+  expect Y=4FFF PC=4002
+  expect mem1 5000: 5A
+end
+
+test lin_y_me1_zero_sets_z
+  reg PC=4000 A=55 Y=5000
+  mem 4000: FD 55
+  mem 5000: 11
+  step
+  expect A=00 Y=5001 T.Z=1 PC=4002
+end
+
+test lde_y_me1_loads_then_decrements
+  reg PC=4000 Y=5000
+  mem 4000: FD 57
+  mem 5000: 11
+  mem1 5000: 5A
+  step
+  expect A=5A Y=4FFF PC=4002
+end
+
+test sin_u_me1_wraps
+  reg PC=4000 A=5A U=FFFF
+  mem 4000: FD 61
+  step
+  expect U=0000 PC=4002
+  expect mem1 FFFF: 5A
+end
+
+test sde_u_me1_stores_then_decrements
+  reg PC=4000 A=5A U=5000
+  mem 4000: FD 63
+  step
+  expect U=4FFF PC=4002
+  expect mem1 5000: 5A
+end
+
+test lin_u_me1_loads_then_increments
+  reg PC=4000 U=5000
+  mem 4000: FD 65
+  mem 5000: 11
+  mem1 5000: 5A
+  step
+  expect A=5A U=5001 PC=4002
+end
+
+test lde_u_me1_wraps
+  reg PC=4000 U=0000
+  mem 4000: FD 67
+  mem1 0000: 5A
+  step
+  expect A=5A U=FFFF PC=4002
+end
+
+test sin_v_me1_stores_then_increments
+  reg PC=4000 A=5A V=5000
+  mem 4000: FD 71
+  step
+  expect V=5001 PC=4002
+  expect mem1 5000: 5A
+end
+
+test sde_v_me1_stores_then_decrements
+  reg PC=4000 A=5A V=5000
+  mem 4000: FD 73
+  step
+  expect V=4FFF PC=4002
+  expect mem1 5000: 5A
+end
+
+test lin_v_me1_loads_then_increments
+  reg PC=4000 V=5000
+  mem 4000: FD 75
+  mem 5000: 11
+  mem1 5000: 5A
+  step
+  expect A=5A V=5001 PC=4002
+end
+
+test lde_v_me1_loads_then_decrements
+  reg PC=4000 V=5000
+  mem 4000: FD 77
+  mem 5000: 11
+  mem1 5000: 5A
+  step
+  expect A=5A V=4FFF PC=4002
+end

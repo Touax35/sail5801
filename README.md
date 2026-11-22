@@ -13,8 +13,7 @@ Each extension is off by default. Turn it on with a `make` variable:
 
 | Option | Effect |
 |---|---|
-| `V_REGISTER=1` | Adds the instructions of a fourth 16-bit register, V. In the opcodes, V has the register number 3, which the manual does not use. |
-| `VEJ_ON_INTERRUPT_VECTORS=1` | Decodes F8, FA, FC and FE as `VEJ`. The manual stops `VEJ` at F6. |
+| `V_REGISTER=1` | Adds the instructions of a fourth 16-bit register, V. In the opcodes, V has the register number 3, which the manual does not use. Also adds `SIN`, `SDE`, `LIN` and `LDE` on ME1 (`FD 41` to `FD 77`: `SIN #X` … `LDE #V`), and decodes F8, FA, FC and FE as `VEJ` (the manual stops `VEJ` at F6). |
 | `NEW_MNEMONICS=1` | Changes the disassembly only: the immediate instructions on A get short mnemonics (`ADI A,i` becomes `adc i`). |
 
 `LOG_LEVEL_ALL=1` is not an extension of the CPU. It makes the emulator compare each instruction with a PockEmul trace in `pockemul.json`.
@@ -53,11 +52,12 @@ make help
 
 | Path | Contents |
 |---|---|
-| `src/sail/` | The Sail model. `cpu.sail` is the CPU, `list.sail` prints the instruction table. |
+| `src/sail/` | The Sail model, in three parts. The LH5801: `cpu_*.sail` (`cpu_core_h.sail` and `cpu_core.sail` list them; `cpu_model.sail` has the functions that C hosts call). The buses: `bus_flat.sail`, and the PC-1500 in `pc1500_*.sail` (address decoder, LH5810, display, ALL RESET, run loop). The top files: `lh5801.sail` (LH5801 on the flat bus), `pc1500.sail` (the emulator), `list.sail` (the instruction table). |
+| `model.mk` | The top file and the `--c-preserve` list of the flat-bus model, read by this Makefile and by uCsim's `Makefile.in`. |
 | `src/c/` | The SDL3 PC-1500 emulator: `cpu_main.c` (window, events, host key mapping, the `--ce155`, `--xram`, `--turbo` and `--load` options), `pc1500_view.c` (drawing of the display and the keyboard), `pc1500_font.c` (TrueType text, with the vendored `stb_truetype.h`, public domain or MIT), `pc1500_keys.c` (key matrix, tap queue, ON and ALL RESET), `cpu_rts.c` (hooks between the model and the emulator). |
 | `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`), and the stubs of the emulator's host functions (`rts_stub.c`). uCsim and the tests use it. See [uCsim interface](#ucsim-interface). |
 | `doc/` | The instruction descriptions of the Sharp manual, transcribed. |
-| `ISA/` | The instruction tables, one for each combination of `V_REGISTER` and `NEW_MNEMONICS`. |
+| `ISA/` | The instruction tables: `lh5801.csv` (strict) and `lh5801v.csv` (`V_REGISTER=1`). |
 | `test/` | The tests. See `test/README.md`. |
 | `PERFORMANCE.md` | Speed of the model: measurements, causes, what was done and the next steps. |
 
@@ -71,20 +71,22 @@ make help
 
 ## uCsim interface
 
-`ucsim_lh5801` (in `git-mirror/sim/ucsim/src/sims/lh5801.src`) builds the model from this directory (`SAIL_MODEL_DIR`). It links the generated `cpu_sail.c`, `src/ucsim/lh5801_model.c`, `src/ucsim/rts_stub.c` and `src/c/cpu_mem.c`, with `V_REGISTER` on.
+`ucsim_lh5801` (in `git-mirror/sim/ucsim/src/sims/lh5801.src`) builds the flat-bus model from this directory (`SAIL_MODEL_DIR`, top file and options from `model.mk`). It links the generated `cpu_sail.c`, `src/ucsim/lh5801_model.c`, `src/ucsim/rts_stub.c` and `src/c/cpu_mem.c`, as the strict CPU by default. `LH5801_V_REGISTER=1` in its `Makefile.in` builds it with `V_REGISTER`.
 
 | Function | File | Use in uCsim |
 |---|---|---|
 | `lh5801_model_init`, `lh5801_reset`, `lh5801_step`, `lh5801_get_regs`, `lh5801_set_regs` | `src/ucsim/lh5801_model.h` | Start, reset, one instruction, register exchange |
 | `lh5801_set_mem_hooks`, `lh5801_set_in_hook` | `src/c/lh5801_hooks.h` | Memory and IN port reads go to uCsim |
-| `lh5801_set_flat_mem(1)` | `src/c/lh5801_hooks.h` | ME0 is the flat SDCC image; the PC-1500 address decoder is off |
+| `lh5801_set_flat_mem(1)` | `src/c/lh5801_hooks.h` | No effect: the flat-bus model has no address decoder |
 | `lh5801_key_matrix` | `src/c/lh5801_hooks.h` | IN port value for uCsim's `KEY` register |
 
+- `lh5801_model.c` calls only Sail functions: `fetch_decode_execute`, and `model_reset`, `model_reg_get` and `model_reg_set` from `src/sail/cpu_model.sail` (registers by number). It never reads the fields of the generated `cpu_state`. Nothing in the model calls them, so `model.mk` lists them for `--c-preserve`; a new one goes there.
 - `lh5801_step` serves a pending interrupt request first (IR0, or IR1 and IR2 when IE is set), then runs the instruction at the vector. The cycles it returns are those of the instruction.
 - `rts_stub.c` stands in for the emulator's host functions. Its `host_poll_c` returns 0: no ON key, no ALL RESET. Its `host_mem_ready_c` does nothing: uCsim loads its image itself.
-- The LH5810 is not reached in flat memory.
+- The flat bus has no PC-1500 hardware: no address decoder, no LH5810, no display. The IN port hook always receives 00 as the column select, so `lh5801_key_matrix` never reports a key (uCsim's `KEY` register has no effect). This was already so before the CPU/board split.
+- `lh5801_model_init` writes the PC-1500 start image (FF, and 00 at 7600H-7FFFH) through the memory hooks, as the emulator's `mem_init` does.
 
-After a change to these files or to the Sail model, rebuild uCsim (`make` in `git-mirror/build/sim/ucsim/src/sims/lh5801.src`) and run `./lh5801-regress.py --smoke` from the parent directory. `make test` does not build uCsim.
+After a change to these files or to the Sail model, rebuild uCsim (`make` in `git-mirror/build/sim/ucsim/src/sims/lh5801.src`), copy its `ucsim_lh5801` to `git-mirror/build/bin/` (the binary that the regression runs), and run `./lh5801-regress.py --smoke` from the parent directory. `make test` does not build uCsim.
 
 ## PC-1500 emulator
 

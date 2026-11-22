@@ -5,8 +5,12 @@
 ### Strict model and build options
 
 - With no option, the model is strictly the LH5801 of the Sharp manual. Before, `cpu.sail` contained `$define V_REGISTER`, so the V register was always on.
-- `V_REGISTER`, `VEJ_ON_INTERRUPT_VECTORS`, `NEW_MNEMONICS` and `LOG_LEVEL_ALL` are `make` variables (0 or 1). They are passed to Sail with `-D`. No source file is edited to change an option.
-- `PSH V` (FD B8) and `POP V` (FD 3A) are instructions only with `V_REGISTER=1`. Before, they were always decoded.
+- `V_REGISTER`, `NEW_MNEMONICS` and `LOG_LEVEL_ALL` are `make` variables (0 or 1). They are passed to Sail with `-D`. No source file is edited to change an option.
+- `V_REGISTER=1` is the only CPU extension. It adds:
+  - the V register instructions. `PSH V` (FD B8) and `POP V` (FD 3A) are among them; before, they were always decoded;
+  - `SIN`, `SDE`, `LIN` and `LDE` on ME1 (`FD 41` to `FD 77`), which lhTools decodes as `STI#`, `STD#`, `LDI#` and `LDD#`. The model gives them the ME0 cycle count + 4, like the other ME1 instructions;
+  - `VEJ` F8, FA, FC and FE. The separate option `VEJ_ON_INTERRUPT_VECTORS` is removed.
+- `ISA/` has two tables: `lh5801.csv` (strict) and `lh5801v.csv` (`V_REGISTER=1`). The `NEW_MNEMONICS` tables are no longer committed; `make list NEW_MNEMONICS=1` prints them.
 - Each combination of options is built in its own directory, `build/<options>/`.
 
 ### Speed
@@ -15,6 +19,8 @@
 - The emulator no longer calls `SDL_Delay(0)` after each instruction. It runs at the 1.3 MHz of the CPU: after each slice of 13,000 cycles (10 ms) it sleeps until the host clock catches up. Before, it ran at about half the real speed. `--turbo` (`make run TURBO=1`) runs as fast as the host can, about 5 times the real speed.
 
 ### Corrections to follow the manual
+
+- The instruction fetch goes through the address decoder, as a data read does. Before, it read the ME0 memory directly, so a program in a bank that PV/PU select (CE-158 at 8000H-9FFFH) ran from the wrong memory. On the PC-1500 the model runs at 349,000 instructions per second instead of 623,000; with flat memory (uCsim, the tests) the speed does not change.
 
 - `AM1` writes A to TM0..TM7 and 1 to TM8. Before, it set the DISP flip-flop and did not change TM.
 - `TTA` sets Z when T is 00. Before, it did not change Z.
@@ -39,6 +45,20 @@
   - Text is TrueType from the system's fonts, rasterised at the window's resolution (`src/c/pc1500_font.c`, with the vendored `src/c/stb_truetype.h`, public domain or MIT). Without a font the window uses SDL's debug font.
   - The drawing moved from `cpu_main.c` to `src/c/pc1500_view.c`.
 
+### CPU and PC-1500 split
+
+- The Sail sources are in three parts: the LH5801 (`cpu_*.sail`), the flat bus (`bus_flat.sail`) and the PC-1500 (`pc1500_*.sail`: address decoder, LH5810, display, ALL RESET, run loop, `main`). A top file picks the bus: `lh5801.sail` (uCsim, the tests, lhconf), `pc1500.sail` (the emulator), `list.sail` (the instruction table). `cpu.sail` and `cpu_bus.sail` are gone.
+- The board defines `bus_data`, `bus_store` and `in_port_select`; the CPU adds the log entries (`bus_read`, `bus_write`). The RESET pin is `cpu_reset_pin`; ALL RESET is `pc1500_all_reset` (RESET pin, then the LH5810).
+- The runtime switch `lh5801_flat_mem()` is no longer read: the bus is chosen at build time. `lh5801_set_flat_mem` stays, with no effect, for its callers.
+- `lh5801_model_init` writes the PC-1500 start image of ME0 itself (it called the Sail `mem_init`, which is now in the PC-1500 part).
+- `model.mk` gives the top file and the `--c-preserve` list of the flat-bus model, for this Makefile and for uCsim's `Makefile.in`.
+- No change of behaviour: 3 million PC-1500 ROM instructions end in the same registers, cycle count and memory on both buses, `make test` and the ISA tables pass, lhconf's `sail.txt` and `sail-ce158.txt` streams are byte-identical, and the uCsim smoke regression passes.
+
+### uCsim interface
+
+- `src/ucsim/lh5801_model.c` no longer reads or writes the fields of the generated `cpu_state` (`zcpu.zPC` …). It calls `model_reset`, `model_reg_get` and `model_reg_set`, new in `src/sail/cpu_model.sail`, which take a register by number. A change in `cpu_state` no longer breaks uCsim. Sail keeps these functions with `--c-preserve` (list in `model.mk`).
+- The generated C depends on the Makefile, so a change of Sail flags rebuilds it.
+
 ### Removed
 
 - The timer countdown in `lh5801_model.c` (TM decreased by 1 each 16 cycles). No source in this repository gives this rule.
@@ -53,6 +73,6 @@
 ### Tests
 
 - `make test` runs a headless runner on text test cases (`test/cases*/*.lht`), for the strict model and for the model with the V register.
-- `make isa-check` builds the instruction table for each combination of `V_REGISTER` and `NEW_MNEMONICS`, and compares it with `ISA/*.csv`.
+- `make isa-check` builds the strict and the `V_REGISTER=1` instruction tables and compares them with `ISA/*.csv`.
 - `make list` is headless and stops at the end of the table.
 - `test/cases/interrupt.lht`: interrupt priority, IE gating, stack frame and vectors.

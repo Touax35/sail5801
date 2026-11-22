@@ -13,12 +13,11 @@
 # turned on with NAME=1. See src/sail/cpu_config.sail.
 
 V_REGISTER ?= 0
-VEJ_ON_INTERRUPT_VECTORS ?= 0
 NEW_MNEMONICS ?= 0
 # Not an extension of the CPU: trace comparison with pockemul.json.
 LOG_LEVEL_ALL ?= 0
 
-OPTIONS := V_REGISTER VEJ_ON_INTERRUPT_VECTORS NEW_MNEMONICS LOG_LEVEL_ALL
+OPTIONS := V_REGISTER NEW_MNEMONICS LOG_LEVEL_ALL
 $(foreach o,$(OPTIONS),$(if $(filter-out 0 1,$($(o))),$(error $(o) must be 0 or 1, not "$($(o))")))
 
 SAIL_DEFINES :=
@@ -26,10 +25,6 @@ CFG_PARTS :=
 ifeq ($(V_REGISTER),1)
   SAIL_DEFINES += -D V_REGISTER
   CFG_PARTS += v
-endif
-ifeq ($(VEJ_ON_INTERRUPT_VECTORS),1)
-  SAIL_DEFINES += -D VEJ_ON_INTERRUPT_VECTORS
-  CFG_PARTS += vej
 endif
 ifeq ($(NEW_MNEMONICS),1)
   SAIL_DEFINES += -D NEW_MNEMONICS
@@ -71,6 +66,8 @@ SAIL ?= $(shell opam var sail:bin 2>/dev/null)/sail
 # -O: the C backend reuses its temporaries instead of a malloc (GMP) for each
 # one; about 9x faster. See PERFORMANCE.md.
 SAIL_FLAGS := -c -O --c-no-main --c-include cpu_rts.h $(SAIL_DEFINES)
+# The flat-bus model (src/sail/lh5801.sail) and the functions to keep.
+include model.mk
 SAIL_SOURCES := $(wildcard src/sail/*.sail)
 SAIL_LIB_SRC := $(wildcard $(SAIL_DIR)/lib/*.c)
 
@@ -133,25 +130,23 @@ test-config: $(TEST_BIN)
 test: $(TEST_BIN)
 	@echo "== runner self-test (every case must be rejected)"
 	@$(TEST_BIN) --expect-fail $(TEST_SELFTEST)
-	@$(MAKE) --no-print-directory test-config V_REGISTER=0 VEJ_ON_INTERRUPT_VECTORS=0 NEW_MNEMONICS=0 LOG_LEVEL_ALL=0
-	@$(MAKE) --no-print-directory test-config V_REGISTER=1 VEJ_ON_INTERRUPT_VECTORS=0 NEW_MNEMONICS=0 LOG_LEVEL_ALL=0
+	@$(MAKE) --no-print-directory test-config V_REGISTER=0 NEW_MNEMONICS=0 LOG_LEVEL_ALL=0
+	@$(MAKE) --no-print-directory test-config V_REGISTER=1 NEW_MNEMONICS=0 LOG_LEVEL_ALL=0
 	@$(MAKE) --no-print-directory isa-check
 
-# The four instruction tables. The "n" tables contain the old and the new
-# mnemonics.
-ISA_MAKE = $(MAKE) --no-print-directory list VEJ_ON_INTERRUPT_VECTORS=0 LOG_LEVEL_ALL=0
+# The two instruction tables: the strict manual, and the V register.
+ISA_MAKE = $(MAKE) --no-print-directory list NEW_MNEMONICS=0 LOG_LEVEL_ALL=0
+ISA_TABLES := lh5801 lh5801v
 
-build/isa/lh5801.csv build/isa/lh5801v.csv build/isa/lh5801n.csv build/isa/lh5801vn.csv: $(SAIL_SOURCES) $(HEADLESS_SRC) test/runner/lh5801_list.c
+build/isa/lh5801.csv build/isa/lh5801v.csv: $(SAIL_SOURCES) $(HEADLESS_SRC) test/runner/lh5801_list.c
 	@mkdir -p build/isa
-	@$(ISA_MAKE) V_REGISTER=0 NEW_MNEMONICS=0 > build/isa/lh5801.csv
-	@$(ISA_MAKE) V_REGISTER=1 NEW_MNEMONICS=0 > build/isa/lh5801v.csv
-	@{ cat build/isa/lh5801.csv; $(ISA_MAKE) V_REGISTER=0 NEW_MNEMONICS=1; } | LC_ALL=C sort -u > build/isa/lh5801n.csv
-	@{ cat build/isa/lh5801v.csv; $(ISA_MAKE) V_REGISTER=1 NEW_MNEMONICS=1; } | LC_ALL=C sort -u > build/isa/lh5801vn.csv
+	@$(ISA_MAKE) V_REGISTER=0 > build/isa/lh5801.csv
+	@$(ISA_MAKE) V_REGISTER=1 > build/isa/lh5801v.csv
 
 # Fails when the decoder does not give the committed tables.
 isa-check: build/isa/lh5801.csv
 	@echo "== instruction tables (ISA/*.csv)"
-	@for f in lh5801 lh5801v lh5801n lh5801vn; do \
+	@for f in $(ISA_TABLES); do \
 		LC_ALL=C sort ISA/$$f.csv | diff - build/isa/$$f.csv > build/isa/$$f.diff \
 		|| { echo "FAIL   ISA/$$f.csv ('<' committed, '>' decoder)"; cat build/isa/$$f.diff; exit 1; }; \
 		echo "PASS   ISA/$$f.csv"; \
@@ -159,7 +154,7 @@ isa-check: build/isa/lh5801.csv
 
 # Writes the tables of the decoder to ISA/. Read the diff before a commit.
 isa: build/isa/lh5801.csv
-	cp build/isa/lh5801.csv build/isa/lh5801v.csv build/isa/lh5801n.csv build/isa/lh5801vn.csv ISA/
+	cp $(foreach f,$(ISA_TABLES),build/isa/$(f).csv) ISA/
 
 help:
 	@echo "Usage: make [target] [OPTION=1 ...]"
@@ -175,8 +170,8 @@ help:
 	@echo "  clean        Remove build/"
 	@echo ""
 	@echo "Options (default 0 = strictly the LH5801 of the Sharp manual):"
-	@echo "  V_REGISTER=1                Add the V register instructions"
-	@echo "  VEJ_ON_INTERRUPT_VECTORS=1  Decode F8, FA, FC and FE as VEJ"
+	@echo "  V_REGISTER=1                Add the V register instructions, ME1 SIN/SDE/LIN/LDE"
+	@echo "                              and VEJ F8, FA, FC, FE"
 	@echo "  NEW_MNEMONICS=1             Disassemble with the new mnemonics"
 	@echo "  LOG_LEVEL_ALL=1             Emulator: compare with pockemul.json"
 	@echo ""
@@ -198,19 +193,19 @@ define check_sail
 endef
 
 # Emulator: no symbol prefix, as src/c/cpu_main.c expects.
-$(B)/emu/cpu_sail.c: $(SAIL_SOURCES)
+$(B)/emu/cpu_sail.c: $(SAIL_SOURCES) Makefile model.mk
 	$(check_sail)
 	@mkdir -p $(B)/emu
-	SAIL_DIR=$(SAIL_DIR) $(SAIL) $(SAIL_FLAGS) -o $(B)/emu/cpu_sail src/sail/cpu.sail
+	SAIL_DIR=$(SAIL_DIR) $(SAIL) $(SAIL_FLAGS) -o $(B)/emu/cpu_sail src/sail/pc1500.sail
 
 $(EMU): $(B)/emu/cpu_sail.c $(wildcard src/c/*.c) $(HEADERS)
 	$(CC) $(CFLAGS) $(INCLUDES) $(SDL_CFLAGS) -I$(B)/emu $(B)/emu/cpu_sail.c src/c/*.c $(SAIL_LIB_SRC) $(SDL_LIBS) $(LIBS) -o $@
 
 # Model for the tests: the same Sail options as uCsim (prefix lh_).
-$(B)/model/cpu_sail.c: $(SAIL_SOURCES)
+$(B)/model/cpu_sail.c: $(SAIL_SOURCES) Makefile model.mk
 	$(check_sail)
 	@mkdir -p $(B)/model
-	@SAIL_DIR=$(SAIL_DIR) $(SAIL) $(SAIL_FLAGS) --c-prefix lh_ -o $(B)/model/cpu_sail src/sail/cpu.sail 2> $(B)/model/sail.log \
+	@SAIL_DIR=$(SAIL_DIR) $(SAIL) $(SAIL_FLAGS) $(LH5801_SAIL_PRESERVE_FLAGS) --c-prefix lh_ -o $(B)/model/cpu_sail $(LH5801_SAIL_TOP) 2> $(B)/model/sail.log \
 		|| { cat $(B)/model/sail.log; exit 1; }
 
 $(TEST_BIN): $(B)/model/cpu_sail.c test/runner/lh5801_test.c src/ucsim/lh5801_model.c $(HEADLESS_SRC) $(HEADERS)
@@ -218,7 +213,7 @@ $(TEST_BIN): $(B)/model/cpu_sail.c test/runner/lh5801_test.c src/ucsim/lh5801_mo
 		src/ucsim/lh5801_model.c $(HEADLESS_SRC) $(SAIL_LIB_SRC) $(LIBS) -o $@
 
 # Instruction table program.
-$(B)/list/cpu_sail.c: $(SAIL_SOURCES)
+$(B)/list/cpu_sail.c: $(SAIL_SOURCES) Makefile model.mk
 	$(check_sail)
 	@mkdir -p $(B)/list
 	@SAIL_DIR=$(SAIL_DIR) $(SAIL) $(SAIL_FLAGS) --c-prefix lh_ -o $(B)/list/cpu_sail src/sail/list.sail 2> $(B)/list/sail.log \

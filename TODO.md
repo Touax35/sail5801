@@ -1,8 +1,6 @@
+# To do
 
-
-- sail code: add a comment before each instruction in cpu_instruction.sail
-  * exact list of instruction handled by the clause
-  * hexa value for each instruction
-
-- interface:
-  * when sail quit, SDL must be notify and a modal quit window must be display
+- Sail code: put a comment before each instruction in `cpu_instruction.sail`, with:
+  - the exact list of the instructions that the clause decodes;
+  - the opcode of each instruction, in hexadecimal.
+- Emulator: when Sail quits, notify SDL and show a modal quit window.

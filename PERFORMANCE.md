@@ -7,7 +7,7 @@
 | 1. Sail C backend with `-O` | Done |
 | 2. Throttle to 1.3 MHz instead of `SDL_Delay(0)` per instruction, `--turbo` | Done |
 | 3. Pre-decoded opcode table | Next |
-| 4. Chip-select table per page | Optional |
+| 4. Chip-select table per page | Next after 3: the instruction fetch now goes through the decoder too |
 | 5. Micro-cleanups (`int` → bits) | Optional |
 | uCsim: `-O` in its own Sail rule | Done (see [uCsim](#ucsim)) |
 
@@ -21,17 +21,20 @@ The numbers come from a headless loop of `lh5801_step()` on `etc/PC-1500.ROM`: 3
 |---|---|---|
 | Sail without `-O` (before) | 65,600 | ×0.53 |
 | Same, plus `SDL_Delay(0)` per instruction, as the old `cpu_run` | 62,800 | ×0.51 |
-| **Sail with `-O` (now)** | **623,000** | **×5.08** |
+| Sail with `-O` | 623,000 | ×5.08 |
+| **Same, instruction fetch through the address decoder (now)** | **349,000** | **×2.84** |
 
-The standalone emulator (`make run`) now holds 1.3 MHz: in 8 s of wall time it shows 7 emulated seconds, the 8th not yet printed. With `--turbo` it shows 38 emulated seconds in 8 s, about ×4.75.
+On the flat bus (`src/sail/lh5801.sail`, the model of uCsim and the tests), the fetch reads the memory directly: 771,000 instructions/s, against 780,000 before the fetch change.
+
+The standalone emulator (`make run`) holds 1.3 MHz. With `--turbo` it ran at about ×4.75 before the fetch change; expect about half of that now.
 
 ## Causes, in order of weight
 
 1. **The Sail C backend ran without `-O`.** Every temporary bit vector or integer was a GMP `lbits`/`sail_int`, with a `malloc` and a `free` each time. The profile was mostly `malloc`, `free` and `__gmpz_*`. With `-O`, Sail keeps these temporaries in reused globals (`RECREATE`) and does the 16-bit arithmetic natively. The gain is ×9.5. *Fixed (step 1).*
 2. **Decode is a linear chain of about 211 clauses**: 133 `decode` and 78 `decode_FD` in `src/sail/cpu_instruction.sail`. Sail tries them in order for each instruction, and the invalid-opcode clauses come first. A hex-literal clause (`decode 0x30`) compiles to a native `==`. A binary or concatenation pattern (`0b0 @ 0b0 @ reg @ 0b0100`, `0b11111000`) compiles to a GMP `eq_bits`, even with `-O`. With `-O`, `decode` and `decode_FD` take about 42% of the time. *Step 3.*
-3. **Address decoding is modelled gate by gate on every bus access.** Each read and write goes through `chip_select`, then `TC40H139`/`TC40H138`, then `decode_region`. This is about 17% with `-O`. *Step 4.*
+3. **Address decoding is modelled gate by gate on every bus access.** Each read and write goes through `chip_select`, then `TC40H139`/`TC40H138`, then `decode_region`. This was about 17% with `-O`. Since the instruction fetch also goes through the decoder (so that it sees the PV/PU banks), it costs about 44% of the speed on the PC-1500. *Step 4.*
 4. **`SDL_Delay(0)` after every instruction** in `cpu_run` was a system call of about 0.7 µs. With `-O` an instruction takes about 1.6 µs, so the delay would have been about 40% of the time. There was also no real-time clock, so a faster model would have run the PC-1500 too fast. *Fixed (step 2).*
-5. **Minor costs**: `execute` returns `int` (a GMP `sail_int`), `inst_read(int)` uses `get_slice_int`, and `lh5801_flat_mem() == 0b1` is a GMP compare on every access. *Step 5.*
+5. **Minor costs**: `execute` returns `int` (a GMP `sail_int`), `inst_read(int)` uses `get_slice_int`. *Step 5.* (The `lh5801_flat_mem()` compare on every access is gone: the bus is chosen by the top file.)
 
 Two Sail options don't help. With Sail 0.20.1, `--Ofixed-bits` and `--Ofixed-int` generate C that does not compile.
 
@@ -43,7 +46,7 @@ Two Sail options don't help. With Sail 0.20.1, `--Ofixed-bits` and `--Ofixed-int
 
 ### 2. Throttle instead of `SDL_Delay(0)` per instruction
 
-- `src/sail/cpu.sail`: `cpu_run` adds up the cycles of each instruction. When it reaches `throttle_slice` (13,000 cycles, 10 ms at 1.3 MHz), it calls `host_throttle_c(cycles)` once.
+- `src/sail/pc1500_main.sail`: `cpu_run` adds up the cycles of each instruction. When it reaches `throttle_slice` (13,000 cycles, 10 ms at 1.3 MHz), it calls `host_throttle_c(cycles)` once.
 - `src/c/cpu_rts.c`: `host_throttle_c` adds the cycles to the emulated time and sleeps (`SDL_DelayNS`) while the emulation is ahead of `SDL_GetTicksNS()`. If it falls more than 100 ms behind (the host was busy, or the window was dragged), it drops that time instead of running flat out to catch up.
 - `--turbo` (`make run TURBO=1`, option of `src/c/cpu_main.c`) skips the sleep.
 - `src/ucsim/rts_stub.c`: `host_throttle_c` does nothing in the headless builds. uCsim and the tests step the model themselves.
@@ -61,7 +64,7 @@ Two Sail options don't help. With Sail 0.20.1, `--Ofixed-bits` and `--Ofixed-int
 - `list.sail` keeps calling `decode` directly, so `make list` and `isa-check` test the clauses themselves.
 - `execute` is unchanged.
 
-**Code.** This touches one file, `src/sail/cpu.sail`: about 25 lines added and 3 changed. Put this after `$include "cpu_instruction.sail"`:
+**Code.** This touches one file, `src/sail/cpu_step.sail`: about 25 lines added and 3 changed. Put the tables before `fetch_decode_execute`:
 
 ```sail
 // Decode tables. decode and decode_FD depend only on the byte, so each is
@@ -109,12 +112,11 @@ In `fetch_decode_execute`:
 ### 5. Micro-cleanups
 
 - `inst_read : bits(16) -> bits(8)`: the offset as bits, not `int`.
-- `lh5801_flat_mem` returns `bool`.
 - Return the cycles as `range(0, 255)` or `bits(8)` instead of `int`. This changes `lh5801_step` in `src/ucsim/lh5801_model.c`, so check the uCsim interface.
 
 ## uCsim
 
-uCsim does not use this Makefile's `SAIL_FLAGS`. It runs Sail itself in `git-mirror/sim/ucsim/src/sims/lh5801.src/Makefile.in`, and that rule now has `-O` too. uCsim runs the model with flat memory, so the gate-level address decoder is skipped. These figures were measured on a uCsim built with the V register (`LH5801_V_REGISTER=1`; since 2026-11-20 the default build is the strict CPU):
+uCsim does not use this Makefile's `SAIL_FLAGS`. It runs Sail itself in `git-mirror/sim/ucsim/src/sims/lh5801.src/Makefile.in`, and that rule now has `-O` too. uCsim builds the flat-bus model (`model.mk`), which has no address decoder. These figures were measured on a uCsim built with the V register (`LH5801_V_REGISTER=1`; since 2026-11-20 the default build is the strict CPU):
 
 | | Without `-O` | With `-O` |
 |---|---|---|
@@ -130,13 +132,18 @@ After a change to the Sail model, follow CONTEXT.md:
 
 ## Benchmark
 
+The model of the tests (`build/strict/model`) is the flat bus. To measure the PC-1500 path (the emulator's bus, with the address decoder), build `src/sail/pc1500.sail` headless with the same flags and the `model.mk` preserve list.
+
 Build and run (bash):
 
 ```sh
 SD=$(opam var sail:share)
 INC="$(pkg-config --cflags gmp) -I$SD/lib -Isrc/c -Isrc/ucsim"
-make build/strict/lh5801_test       # builds build/strict/model/cpu_sail.c
-cc -O2 -w $INC -Ibuild/strict/model build/strict/model/cpu_sail.c bench.c \
+PRESERVE="--c-preserve fetch_decode_execute --c-preserve model_reg_get --c-preserve model_reg_set --c-preserve model_reset"
+mkdir -p build/bench
+SAIL_DIR=$SD $(opam var sail:bin)/sail -c -O --c-no-main --c-include cpu_rts.h --c-prefix lh_ \
+   $PRESERVE -o build/bench/cpu_sail src/sail/pc1500.sail     # or src/sail/lh5801.sail
+cc -O2 -w $INC -Ibuild/bench build/bench/cpu_sail.c bench.c \
    src/ucsim/lh5801_model.c src/ucsim/rts_stub.c src/c/cpu_mem.c $SD/lib/*.c \
    -lz $(pkg-config --libs gmp) -o bench
 ./bench etc/PC-1500.ROM 3000000

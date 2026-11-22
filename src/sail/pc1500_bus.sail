@@ -4,44 +4,28 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 */
 
-// CPU
-//  └── Bus (read/write entry point)
+// CPU (cpu_access.sail: bus_read, bus_write)
+//  └── Bus (bus_data, bus_store)
 //       ├── Address Decoder (pure logic → chip-select signals)
 //       ├── Memory (RAM/ROM backing store)
 //       └── Devices
 //            ├── LH5810 (I/O)
 //            └── Display (mapped via S6/V2/V3)
 
-function bus_read(me, addr) = {
-    var data : bits(8) = 0xFF;
-
-    if lh5801_flat_mem() == 0b1 then {
-        data = mem_read_c(ME_m(me), addr);
-        log_bus_access(me, READ, data);
-        data
-    } else {
+function bus_data(me, addr) = {
     let cs = chip_select(me, addr);
     let region = decode_region(cs, me, addr);
 
     match region {
-        RAM(me_region, addr_region) => data = mem_read_c(ME_m(me_region), addr_region),
-        ROM(addr_region) => data = mem_read_c(0b0, addr_region), // ME0
-        DISPLAY(addr_region) => data = mem_read_c(0b0, addr_region),
-        IO(addr_region) => data = lh5810_read(addr_region), // ME1
-        OPEN_BUS() => data = 0xFF,
-    };
-
-    log_bus_access(me, READ, data);
-    data
+        RAM(me_region, addr_region) => mem_read_c(ME_m(me_region), addr_region),
+        ROM(addr_region) => mem_read_c(0b0, addr_region), // ME0
+        DISPLAY(addr_region) => mem_read_c(0b0, addr_region),
+        IO(addr_region) => lh5810_read(addr_region), // ME1
+        OPEN_BUS() => 0xFF,
     }
 }
 
-function bus_write(me, addr, data) = {
-    log_bus_access(me, WRITE, data);
-
-    if lh5801_flat_mem() == 0b1 then {
-        mem_write_c(ME_m(me), addr, data);
-    } else {
+function bus_store(me, addr, data) = {
     let cs = chip_select(me, addr);
     let region = decode_region(cs, me, addr);
 
@@ -58,19 +42,11 @@ function bus_write(me, addr, data) = {
         },
         _ => { print(""); /* ignore writes */ }
     };
-    }
 }
 
-function IN_port_read() = {
-    // Port A is initialized to 0.
-    // Its default direction is input.
-    // Bits of DDA (direction register) are set one at a time to configure one bit in output
-    // in order to scan each column sequentially.
-    let input : bits(8) = IN_port_read_c(pc1500_io.DDA);
-    cpu.IN = input;
-
-    log_bus_access(ME0, INPUT, input);
-}
+// The IN port reads the key rows of the column that the LH5810 port A
+// drives: the hook receives DDA.
+function in_port_select() = pc1500_io.DDA
 
 function decode_region(cs, me, addr) = {
     var real_addr : bits(16) = addr;
@@ -258,172 +234,6 @@ function chip_select(me, addr) = {
     cs;
 }
 
-// Interrupt control (lh5810.pdf; register codes as in T5810/src/LH5810_pkg.vhd).
-// IF0 is set by a rising edge of IRQ, IF1 by a rising edge of PB7 when PB7
-// is an input (DDB7 = 0). The flags are set whatever MSK; MSK gates only
-// INT. On the PC-1500, INT drives the MI input of the LH5801: a rising
-// edge of INT sets the flipflop IR2.
-function lh5810_update_int() = {
-    let int_now : bits(1) = if (pc1500_io.IF[3..0] & pc1500_io.MSK[3..0]) != 0x0 then 0b1 else 0b0;
-    if (int_now == 0b1) & (pc1500_io.INT == 0b0) then {
-        cpu.IR[2] = 0b1;
-    };
-    pc1500_io.INT = int_now;
-}
-
-function lh5810_set_pb7(level) = {
-    if (level == 0b1) & (pc1500_io.PB7 == 0b0) & (pc1500_io.DDB[7] == 0b0) then {
-        pc1500_io.IF[1] = 0b1;
-    };
-    pc1500_io.PB7 = level;
-    lh5810_update_int();
-}
-
-// RESET: all internal registers are 0, PA and PB are inputs (lh5810.pdf
-// section 3-4-4; T5810/src/LH5810.vhd). PB7 is the level of an input pin,
-// not a register: it is kept, so a key held during the reset does not make
-// a rising edge after it.
-function lh5810_reset() = {
-    pc1500_io.G = 0x00;
-    pc1500_io.MSK = 0x00;
-    pc1500_io.IF = 0x00;
-    pc1500_io.DDA = 0x00;
-    pc1500_io.DDB = 0x00;
-    pc1500_io.OPA = 0x00;
-    pc1500_io.OPB = 0x00;
-    pc1500_io.OPC = 0x00;
-    pc1500_io.F = 0x00;
-    pc1500_io.INT = 0b0;
-}
-
-function lh5810_write(rs, data) = {
-    match rs {
-        0b1010 => { pc1500_io.MSK = 0x0 @ data[3..0]; lh5810_update_int() }, // MSK register
-        0b1011 => { // IF register: IF0 and IF1 are written, RD and TD are read-only
-            pc1500_io.IF = pc1500_io.IF[7..2] @ data[1..0];
-            lh5810_update_int()
-        },
-        0b1100 => pc1500_io.DDA = data, // DDA register, direction of the PA port
-        0b1101 => pc1500_io.DDB = data, // DDB register, direction of the PB port
-        0b1000 => pc1500_io.OPC = data, // PC port
-        0b1111 => pc1500_io.OPB = data, // PB port
-        0b1110 => pc1500_io.OPA = data, // PA port
-        _ => mem_write_c(0b1, 0xF00 @ rs, data), // TODO: real registers 
-    };
-}
-
-function lh5810_read(rs) = {
-    var data : bits(8) = 0xFF; 
-    match rs {
-        // High nibble: the live inputs CL1, SD1, PB7 and IRQ (CL1, SD1 and IRQ are 0 here).
-        0b1010 => data = 0b00 @ pc1500_io.PB7 @ 0b0 @ pc1500_io.MSK[3..0], // MSK register
-        0b1011 => data = 0x0 @ pc1500_io.IF[3..0], // IF register
-        0b1100 => data = pc1500_io.DDA, // DDA register, direction of the PA port
-        0b1101 => data = pc1500_io.DDB, // DDB register, direction of the PB port
-        0b1000 => data = pc1500_io.OPC, // PC port
-        0b1111 => { // PB port: PB7 is the ON key when it is an input
-            if pc1500_io.DDB[7] == 0b0 then {
-                pc1500_io.OPB[7] = pc1500_io.PB7;
-            };
-            data = pc1500_io.OPB
-        },
-        0b1110 => data = pc1500_io.OPA, // PA port
-        _ => data = mem_read_c(0b1, 0xF00 @ rs), // TODO: real registers 
-    };
-    data;
-}
-
-function inst_read(d) = {
-    // return a byte of the instruction, always relative to cpu.PC
-    let addr : bits(16) = cpu.PC + get_slice_int(16, d, 0);
-// inst_read should use 
-//     let inst = bus_read(ME0, addr);
-// instead of
-    let inst = mem_read_c(0b0, addr); // always ME0
-// but:
-// - this accelerate a little the simulation
-// - the instructions are still read from ME0
-// - the PC-1500 SYSTEM PROGRAM (ROM) is always at the same addresses
-// BIG WARNING:
-// - CE-158 seems to have duplicated address space selected by PV/PU and PV/nPU at @8000h-9FFFh
-// - CE-150 should be on nPV @A000h-BFFFh (so without any contention with other ROMs)
-// in case of issue use "let inst = bus_read(ME0, addr);"
-    log_bus_access(ME0, INSTRUCTION, inst);
-    inst
-}
-
-function operand_read(me, mode, reg) = {
-    var ope : bits(8) = 0x00;
-    var r : bits(16) = 0x0000;
-    match reg_m(reg) {
-        Xreg => r = cpu.X,
-        Yreg => r = cpu.Y,
-        Ureg => r = cpu.U,
-        Vreg => r = cpu.V,
-    };
-    match mode {
-        REGISTER_LOW => ope = r[7 .. 0],
-        REGISTER_HIGH => ope = r[15 .. 8],
-        INDIRECT  => ope = bus_read(me, r),
-        ABSOLUTE => {
-            cpu.addr_buf = inst_read(1) @ inst_read(2);
-            ope = bus_read(me, cpu.addr_buf);
-            cpu.PC = cpu.PC + 2;
-        },
-        IMMEDIATE => {
-            ope = inst_read(1);
-            cpu.PC = cpu.PC + 1;
-        },
-        REGISTER_A => ope = cpu.A,
-        REGISTER_16BITS => ope = 0x00,  /* Not used in this context */
-    };
-    ope
-}
-
-function addr_buf_read(mode) = {
-    match mode {
-        ABSOLUTE => {
-            cpu.addr_buf = inst_read(1) @ inst_read(2);
-            cpu.PC = cpu.PC + 2;
-        },
-        _ => {
-            // do nothing
-            cpu.PC = cpu.PC;
-        },
-    };
-}
-
-function result_write(me, mode, reg, v) = {
-    match mode {
-        REGISTER_LOW =>
-            match reg_m(reg) {
-                Xreg => cpu.X[7..0] = v,
-                Yreg => cpu.Y[7..0] = v,
-                Ureg => cpu.U[7..0] = v,
-                Vreg => cpu.V[7..0] = v,
-            },
-        REGISTER_HIGH =>
-            match reg_m(reg) {
-                Xreg => cpu.X[15..8] = v,
-                Yreg => cpu.Y[15..8] = v,
-                Ureg => cpu.U[15..8] = v,
-                Vreg => cpu.V[15..8] = v,
-            },
-        INDIRECT =>
-            match reg_m(reg) {
-                Xreg => bus_write(me, cpu.X, v),
-                Yreg => bus_write(me, cpu.Y, v),
-                Ureg => bus_write(me, cpu.U, v),
-                Vreg => bus_write(me, cpu.V, v),
-            },
-        ABSOLUTE => bus_write(me, cpu.addr_buf, v),
-        IMMEDIATE => (),  /* Not used in this context */
-        REGISTER_A => cpu.A = v,
-        REGISTER_16BITS => (),  /* Not used in this context */
-    };
-}
-
-
 function mem_init() = {
     // set all low address to 0xFF
     var a : bits(16) = 0x0000;
@@ -441,24 +251,4 @@ function mem_init() = {
         mem_write_c(0b0, a, 0xFF);
         a = a + 0x0001;
     };
-}
-
-function lh5810_init() = {
-    // LH5810
-    mem_write_c(0b1, 0xF000, 0x00);
-    mem_write_c(0b1, 0xF001, 0x00);
-    mem_write_c(0b1, 0xF002, 0x00);
-    mem_write_c(0b1, 0xF003, 0x00);
-    mem_write_c(0b1, 0xF004, 0x00);
-    mem_write_c(0b1, 0xF005, 0x00);
-    mem_write_c(0b1, 0xF006, 0x00);
-    mem_write_c(0b1, 0xF007, 0x00);
-    mem_write_c(0b1, 0xF008, 0xC0);
-    mem_write_c(0b1, 0xF009, 0x00);
-    mem_write_c(0b1, 0xF00A, 0x00);
-    mem_write_c(0b1, 0xF00B, 0x00);
-    mem_write_c(0b1, 0xF00C, 0x00);
-    mem_write_c(0b1, 0xF00D, 0x00);
-    mem_write_c(0b1, 0xF00E, 0x00);
-    mem_write_c(0b1, 0xF00F, 0x00);
 }

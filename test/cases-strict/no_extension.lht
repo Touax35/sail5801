@@ -2,8 +2,7 @@
 # does not give is not an instruction. The step returns 0 cycles and only
 # the program counter changes.
 #
-# "make test" runs this directory only with V_REGISTER=0 and
-# VEJ_ON_INTERRUPT_VECTORS=0.
+# "make test" runs this directory only with V_REGISTER=0.
 
 # V_REGISTER=1 makes these LDA VL, LDA VH, STA VL, STA VH, INC V, LDI VL,
 # ADC (V), PSH V, POP V, LDX V, STX V and ADR V.
@@ -93,7 +92,7 @@ test strict_fd_fa_is_not_adr_v
   expect PC=4002 cycles=0
 end
 
-# The manual stops VEJ at F6. VEJ_ON_INTERRUPT_VECTORS=1 makes these VEJ.
+# The manual stops VEJ at F6. V_REGISTER=1 makes these VEJ.
 test strict_f8_is_not_vej
   reg PC=4000 S=7FFF
   mem 4000: F8

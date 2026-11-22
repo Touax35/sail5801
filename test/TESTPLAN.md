@@ -11,13 +11,12 @@ This file gives what the tests cover and what they do not cover. `test/README.md
 
 `make test` runs the two configurations and the instruction table check.
 
-No test runs with `VEJ_ON_INTERRUPT_VECTORS=1`. To add one, make a directory `cases-vej/` and add it to `TEST_CASES` in the Makefile.
-
 ## Covered
 
 - Each instruction of the manual has a case, with the exceptions in "Not covered". For the instructions with many addressing forms, the cases do not use each register with each form: the X form has the flag cases, and the Y, U, `(ab)` and ME1 forms have one case each or less.
-- The decoder gives the committed instruction tables for the four combinations of `V_REGISTER` and `NEW_MNEMONICS` (`make isa-check`). This check covers each of the 512 opcodes.
-- In the strict model, the V register opcodes and `VEJ` F8 to FE are illegal.
+- The decoder gives the committed instruction tables, strict and `V_REGISTER=1` (`make isa-check`). This check covers each of the 512 opcodes.
+- In the strict model, the opcodes that `V_REGISTER=1` adds are illegal: the V register instructions, `SIN`/`SDE`/`LIN`/`LDE` on ME1, and `VEJ` F8 to FE.
+- With `V_REGISTER=1`, each of these opcodes has a case.
 
 ## Not covered
 

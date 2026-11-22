@@ -1,0 +1,75 @@
+/*
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
+*/
+
+// The PC-1500 around the LH5801: address decoder, memory, display and the
+// LH5810 (top file pc1500.sail, the standalone emulator).
+
+/* The standalone emulator sets this when a CE-155 8 KB RAM module is plugged
+   in: RAM at 3800H-3FFFH and 4800H-5FFFH (ME0). */
+val lh5801_ce155 = impure { _: "lh5801_ce155" } : unit -> bits(1)
+/* Development option of the standalone emulator, not a real module: RAM in
+   the open-bus ME0 areas 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH. */
+val lh5801_xram = impure { _: "lh5801_xram" } : unit -> bits(1)
+val display_write_c = impure { _: "display_write_c" } : (bits(16), bits(8)) -> unit
+
+union region_t = {
+    RAM : (ME_e, bits(16)),
+    ROM : bits(16),
+    DISPLAY : bits(16),
+    IO : bits(4),
+    OPEN_BUS : unit,
+}
+
+bitfield chip_select_b : bits(15) = {
+    Y0 : 0,
+    Y1 : 1,
+    Y2 : 2,
+    Y3 : 3,
+    S0 : 4,
+    S1 : 5,
+    S2 : 6,
+    S3 : 7,
+    S4 : 8,
+    S5 : 9,
+    S6 : 10,
+    S7 : 11,
+    V2 : 12,
+    V3 : 13,
+    PC1500_IO : 14,
+}
+val TC40H138 : (bits(3), bits(3)) -> bits(8)
+val TC40H139 : (bits(1), bits(2)) -> bits(4)
+val chip_select : (ME_e, bits(16)) -> chip_select_b
+val decode_region : (chip_select_b, ME_e, bits(16)) -> region_t
+
+val mem_init : unit -> unit
+
+// LH5810 registers
+struct lh5810_state = {
+    G : bits(8), // G register
+    MSK : bits(8), // MSK register
+    IF : bits(8), // IF register
+    DDA : bits(8), // DDA register
+    DDB : bits(8), // DDB register
+    OPA : bits(8), // OPA register
+    OPB : bits(8), // OPB register
+    OPC : bits(8), // OPC register
+    F : bits(8), // F register
+    PB7 : bits(1), // level of the PB7 input pin (the ON key on the PC-1500)
+    INT : bits(1), // INT output, active high here: OR of (IF & MSK)
+}
+
+register pc1500_io : lh5810_state
+
+val lh5810_init : unit -> unit
+val lh5810_read : bits(4) -> bits(8)
+val lh5810_write : (bits(4), bits(8)) -> unit
+val lh5810_reset : unit -> unit
+val lh5810_update_int : unit -> unit
+val lh5810_set_pb7 : bits(1) -> unit
+
+// ALL RESET of the PC-1500 (pc1500_main.sail)
+val pc1500_all_reset : unit -> unit

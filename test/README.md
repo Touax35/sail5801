@@ -20,7 +20,7 @@ make isa-check                          # only the instruction tables
 1. The self-test of the runner. Each case in `selftest/must_fail.lht` has a wrong expectation, and the runner must reject all of them.
 2. The strict model (no build option): `cases/` and `cases-strict/`.
 3. The model with `V_REGISTER=1`: `cases/` and `cases-v/`.
-4. The instruction tables: the decoder must give `ISA/*.csv` for each combination of `V_REGISTER` and `NEW_MNEMONICS`.
+4. The instruction tables: the decoder must give `ISA/lh5801.csv` (strict) and `ISA/lh5801v.csv` (`V_REGISTER=1`).
 
 The exit status of the runner is 0 when all tests pass, 1 when a test fails, and 2 when a test file has a syntax error.
 
@@ -31,8 +31,8 @@ The exit status of the runner is 0 when all tests pass, 1 when a test fails, and
 | `runner/lh5801_test.c` | The test runner. |
 | `runner/lh5801_list.c` | The `main` of the instruction table program (`make list`). |
 | `cases/*.lht` | Instructions of the Sharp manual. These cases must pass with each combination of options. |
-| `cases-strict/*.lht` | Opcodes that are instructions only with an extension. In the strict model they must be illegal. |
-| `cases-v/*.lht` | The V register instructions. Only for `V_REGISTER=1`. |
+| `cases-strict/*.lht` | Opcodes that are instructions only with `V_REGISTER=1`. In the strict model they must be illegal. |
+| `cases-v/*.lht` | The instructions that `V_REGISTER=1` adds. Only for `V_REGISTER=1`. |
 | `selftest/must_fail.lht` | Cases that the runner must reject. |
 | `TESTPLAN.md` | What the tests cover and what they do not cover. |
 
@@ -107,7 +107,10 @@ If the model is wrong, write the correct expectation and add an `xfail` line wit
 | `cases/interrupt.lht` | Interrupt priority, IE gating, stack frame and vectors |
 | `cases/illegal.lht` | Opcodes that are never instructions |
 | `cases-strict/no_extension.lht` | V register opcodes and `VEJ` F8 to FE are illegal in the strict model |
+| `cases-strict/no_me1_sin_lin.lht` | `SIN`, `SDE`, `LIN` and `LDE` on ME1 are illegal in the strict model |
 | `cases-v/v_register.lht` | The V register instructions |
+| `cases-v/me1_sin_lin.lht` | `SIN`, `SDE`, `LIN` and `LDE` on ME1 (`FD 41` to `FD 77`) |
+| `cases-v/vej_interrupt_vectors.lht` | `VEJ` F8, FA, FC and FE |
 
 ## Limits
 

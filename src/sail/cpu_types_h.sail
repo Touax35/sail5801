@@ -162,23 +162,6 @@ val _set_C_d : bits(1) -> unit
 overload set_C = {_set_C_0b1 , _set_C_d}
 val reset_C : unit -> unit
 
-// LH5810 registers
-struct lh5810_state = {
-    G : bits(8), // G register
-    MSK : bits(8), // MSK register
-    IF : bits(8), // IF register
-    DDA : bits(8), // DDA register
-    DDB : bits(8), // DDB register
-    OPA : bits(8), // OPA register
-    OPB : bits(8), // OPB register
-    OPC : bits(8), // OPC register
-    F : bits(8), // F register
-    PB7 : bits(1), // level of the PB7 input pin (the ON key on the PC-1500)
-    INT : bits(1), // INT output, active high here: OR of (IF & MSK)
-}
-
-register pc1500_io : lh5810_state
-
 // mappings used to count cycles
 mapping ME_count_m : ME_e <-> int = {
   ME0 <-> 0,

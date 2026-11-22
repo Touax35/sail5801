@@ -1,0 +1,42 @@
+# V_REGISTER=1: VEJ F8, FA, FC and FE.
+# The manual stops VEJ at F6, because FFF8 to FFFF contain the interrupt
+# and reset vectors. These calls jump through the same vectors, as the
+# manual's VEJ does through FFC0 to FFF6.
+#
+# "make test" runs this directory only with V_REGISTER=1.
+
+test vej_f8
+  reg PC=4000 S=7FFF
+  mem 4000: F8
+  mem FFF8: 50 00
+  step
+  expect PC=5000 S=7FFD
+  expect mem 7FFE: 40 01
+end
+
+test vej_fa
+  reg PC=4000 S=7FFF
+  mem 4000: FA
+  mem FFFA: 51 23
+  step
+  expect PC=5123 S=7FFD
+  expect mem 7FFE: 40 01
+end
+
+test vej_fc
+  reg PC=4000 S=7FFF
+  mem 4000: FC
+  mem FFFC: 60 00
+  step
+  expect PC=6000 S=7FFD
+  expect mem 7FFE: 40 01
+end
+
+test vej_fe
+  reg PC=4000 S=7FFF
+  mem 4000: FE
+  mem FFFE: 71 23
+  step
+  expect PC=7123 S=7FFD
+  expect mem 7FFE: 40 01
+end
