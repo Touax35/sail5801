@@ -63,8 +63,9 @@ make help
 
 ## Known differences from the manual
 
-- `HLT` and `OFF` run as `NOP`. The halt state and the BF flip-flop are not in the model.
-- The timer does not count, so it never requests the timer interrupt (IR1). The three interrupt requests are served as in Chapter 2, section 2-3-2.
+- `OFF` runs as `NOP`: the BF flip-flop is not in the model.
+- `HLT` stops the CPU until an interrupt is acknowledged (IR0, or IR1 and IR2 when IE is set). The manual gives no cycle count for a stopped CPU; the model counts 1 cycle per step.
+- The timer TM steps once every 64 CPU cycles (φF = crystal / 128, CPU clock = crystal / 2) and sets IR1 when it reaches 1FF, as in Chapter 2, section 2-3-1. The cycles of the interrupt entry are not counted: the manual gives none. The three interrupt requests are served as in section 2-3-2.
 - The manual calls this instruction `EOR` (exclusive OR). The disassembler uses the manual name.
 
 `test/TESTPLAN.md` lists what the tests do not verify.
@@ -76,12 +77,13 @@ make help
 | Function | File | Use in uCsim |
 |---|---|---|
 | `lh5801_model_init`, `lh5801_reset`, `lh5801_step`, `lh5801_get_regs`, `lh5801_set_regs` | `src/ucsim/lh5801_model.h` | Start, reset, one instruction, register exchange |
+| `lh5801_get_halt`, `lh5801_set_halt` | `src/ucsim/lh5801_model.h` | The `HLT` stop state (not used by uCsim; the test runner uses it) |
 | `lh5801_set_mem_hooks`, `lh5801_set_in_hook` | `src/c/lh5801_hooks.h` | Memory and IN port reads go to uCsim |
 | `lh5801_set_flat_mem(1)` | `src/c/lh5801_hooks.h` | No effect: the flat-bus model has no address decoder |
 | `lh5801_key_matrix` | `src/c/lh5801_hooks.h` | IN port value for uCsim's `KEY` register |
 
 - `lh5801_model.c` calls only Sail functions: `fetch_decode_execute`, and `model_reset`, `model_reg_get` and `model_reg_set` from `src/sail/cpu_model.sail` (registers by number). It never reads the fields of the generated `cpu_state`. Nothing in the model calls them, so `model.mk` lists them for `--c-preserve`; a new one goes there.
-- `lh5801_step` serves a pending interrupt request first (IR0, or IR1 and IR2 when IE is set), then runs the instruction at the vector. The cycles it returns are those of the instruction.
+- `lh5801_step` serves a pending interrupt request first (IR0, or IR1 and IR2 when IE is set), then runs the instruction at the vector. The cycles it returns are those of the instruction. After `HLT`, a step that acknowledges no interrupt fetches nothing and returns 1.
 - `rts_stub.c` stands in for the emulator's host functions. Its `host_poll_c` returns 0: no ON key, no ALL RESET. Its `host_mem_ready_c` does nothing: uCsim loads its image itself.
 - The flat bus has no PC-1500 hardware: no address decoder, no LH5810, no display. The IN port hook always receives 00 as the column select, so `lh5801_key_matrix` never reports a key (uCsim's `KEY` register has no effect). This was already so before the CPU/board split.
 - `lh5801_model_init` writes the PC-1500 start image (FF, and 00 at 7600H-7FFFH) through the memory hooks, as the emulator's `mem_init` does.

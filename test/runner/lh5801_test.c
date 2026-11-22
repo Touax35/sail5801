@@ -40,13 +40,13 @@ static void hook_write(uint64_t me, uint64_t addr, uint64_t byte)
 /* ---- register table -------------------------------------------------- */
 
 enum reg_id { R_PC, R_S, R_X, R_Y, R_U, R_V, R_A, R_T, R_TM, R_IN, R_IR,
-              R_PU, R_PV, R_DISP, R_COUNT };
+              R_PU, R_PV, R_DISP, R_HALT, R_COUNT };
 
 static const struct { const char *name; unsigned mask; } reg_info[R_COUNT] = {
   {"PC", 0xFFFF}, {"S", 0xFFFF}, {"X", 0xFFFF}, {"Y", 0xFFFF},
   {"U", 0xFFFF}, {"V", 0xFFFF}, {"A", 0xFF}, {"T", 0x1F},
   {"TM", 0x1FF}, {"IN", 0xFF}, {"IR", 0x0F},
-  {"PU", 1}, {"PV", 1}, {"DISP", 1},
+  {"PU", 1}, {"PV", 1}, {"DISP", 1}, {"HALT", 1},
 };
 
 /* Flags are bits of T: H=4 V=3 Z=2 IE=1 C=0. They are written T.C, T.Z...
@@ -67,6 +67,7 @@ static void state_to_model(const state_t *s)
   r.pu = s->v[R_PU]; r.pv = s->v[R_PV]; r.disp = s->v[R_DISP];
   lh5801_reset(r.pc);
   lh5801_set_regs(&r);
+  lh5801_set_halt(s->v[R_HALT]);
 }
 
 static void state_from_model(state_t *s)
@@ -77,6 +78,7 @@ static void state_from_model(state_t *s)
   s->v[R_U] = r.u; s->v[R_V] = r.v; s->v[R_A] = r.a; s->v[R_T] = r.t & 0x1F;
   s->v[R_TM] = r.tm; s->v[R_IN] = r.in; s->v[R_IR] = r.ir;
   s->v[R_PU] = r.pu; s->v[R_PV] = r.pv; s->v[R_DISP] = r.disp;
+  s->v[R_HALT] = lh5801_get_halt();
 }
 
 /* ---- one test case --------------------------------------------------- */

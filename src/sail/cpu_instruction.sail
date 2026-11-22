@@ -284,7 +284,10 @@ function clause asm(NOP()) = {
 
 union clause ast = HLT : unit
 function clause decode_FD 0b10110001 = Some(HLT())
+// The CPU stops until an interrupt is acknowledged (fetch_decode_execute).
+// P already points after HLT, so the interrupt pushes that address.
 function clause execute(HLT()) = {
+    cpu.HALT = 0b1;
     cpu.PC = cpu.PC + 1;
     return 9;
 }

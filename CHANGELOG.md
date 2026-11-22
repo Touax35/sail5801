@@ -26,6 +26,8 @@
 - `TTA` sets Z when T is 00. Before, it did not change Z.
 - The three interrupt requests are served as in Chapter 2, section 2-3-2: IR0 (non-maskable, FFFC), then IR1 (timer, FFFA), then IR2 (maskable, FFF8). IE gates IR1 and IR2 only. The entry clears the flip-flop of the request that it serves. Before, only IR1 was served and it stayed set.
 - `cpu_init` clears IR0 to IR2 and IE, as the RESET pin does.
+- The timer counts. TM steps once every 64 CPU cycles with the polynomial rule of Chapter 2, section 2-3-1 (bit 0 XOR bit 4 into bit 8, shift right), and reaching 1FF sets IR1. 000 does not count. Before, TM only held what `AM0`/`AM1` wrote, so the timer interrupt never came. The PC-1500 ROM needs it: it waits with `AM0`, `SIE`, `HLT` at E2A2.
+- `HLT` stops the CPU until an interrupt is acknowledged (IR0, or IR1 and IR2 when IE is set). The interrupt pushes the address after `HLT`. While stopped, a step fetches nothing and counts 1 cycle. A masked request does not release the CPU. `cpu_init` and the RESET pin clear the stop state. Before, `HLT` ran as `NOP`. The state is model register E (`HALT`), and the test runner can set and check it.
 
 ### PC-1500 emulator
 

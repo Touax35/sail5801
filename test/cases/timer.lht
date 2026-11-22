@@ -1,0 +1,84 @@
+# Timer (Chapter 2, 2-3-1).
+# Reference: Technical_Reference_Manuals/Chapter_2_LH5801_Complete.md,
+# "Timer" and the "Polynomial Counter" table.
+#
+# TM steps once every 64 CPU cycles (phiF = crystal / 128, CPU clock =
+# crystal / 2). A step shifts TM right and puts bit 0 XOR bit 4 into
+# bit 8. Reaching 1FF sets IR1. 000 never counts.
+#
+# The cases start stopped by HLT (HALT=1): each step then counts exactly
+# 1 cycle and changes nothing else, so "step N" is N cycles.
+
+# 63 cycles: no step yet.
+test timer_no_step_before_64_cycles
+  reg PC=4000 TM=1FF HALT=1
+  step 63
+  expect PC=4000
+  expect cycles=63
+end
+
+# 64 cycles: count 511 (1FF) -> count 510 (0FF).
+test timer_one_step_after_64_cycles
+  reg PC=4000 TM=1FF HALT=1
+  step 64
+  expect PC=4000 TM=0FF
+  expect cycles=64
+end
+
+# 6 steps follow the manual's table: 1FF 0FF 07F 03F 01F 00F 107.
+test timer_follows_the_table
+  reg PC=4000 TM=1FF HALT=1
+  step 384
+  expect PC=4000 TM=107
+end
+
+test timer_zero_never_counts
+  reg PC=4000 HALT=1
+  step 200
+  expect PC=4000
+end
+
+# 1FE is the value before 1FF. Reaching 1FF sets IR1 even with IE=0;
+# the request is not acknowledged, so the CPU stays stopped.
+test timer_reaching_1ff_sets_ir1
+  reg PC=4000 TM=1FE HALT=1
+  step 64
+  expect PC=4000 TM=1FF IR=2
+end
+
+# The manual's example: counter data 1DD is count number 100, so the
+# request comes after 100 steps (6400 cycles), not before.
+test timer_manual_example_not_yet
+  reg PC=4000 TM=1DD HALT=1
+  step 6399
+  expect PC=4000 TM=1FE
+end
+
+test timer_manual_example_request
+  reg PC=4000 TM=1DD HALT=1
+  step 6400
+  expect PC=4000 TM=1FF IR=2
+end
+
+# The PC-1500 ROM waits this way (E2A2: LDI A,57 / AM0 / SIE / HLT): with
+# IE=1 the timer request wakes the CPU through FFFA. Step 65 serves it
+# and runs the NOP at the vector.
+test timer_wakes_hlt
+  reg PC=4002 S=7FFF T=02 TM=1FE HALT=1
+  mem FFFA: 60 00
+  mem 6000: 38
+  step 65
+  expect PC=6001 TM=1FF HALT=0 T.IE=0 S=7FFC
+  expect mem 7FFF: 02
+  expect mem 7FFE: 02
+  expect mem 7FFD: 40
+end
+
+# Running code counts too: 13 NOPs (5 cycles each) are 65 cycles.
+test timer_counts_instruction_cycles
+  reg PC=4000 TM=1FF
+  mem 4000: 38 38 38 38 38 38 38 38 38 38 38 38 38
+  step 13
+  expect PC=400D TM=0FF
+  expect cycles=65
+end

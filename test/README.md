@@ -69,7 +69,7 @@ Before the test starts, each register is 0 and each memory byte is 00. All numbe
 | `end` | Ends the test. |
 | `# text` | A comment. |
 
-The register names are `PC`, `S`, `X`, `Y`, `U`, `V`, `A`, `T`, `TM`, `IN`, `IR`, `PU`, `PV` and `DISP`. The flag names are `T.C`, `T.IE`, `T.Z`, `T.V` and `T.H`. A flag name has the prefix `T.` because `V` alone is the V register.
+The register names are `PC`, `S`, `X`, `Y`, `U`, `V`, `A`, `T`, `TM`, `IN`, `IR`, `PU`, `PV`, `DISP` and `HALT` (the stop state that `HLT` sets). The flag names are `T.C`, `T.IE`, `T.Z`, `T.V` and `T.H`. A flag name has the prefix `T.` because `V` alone is the V register.
 
 ### The comparison is strict
 

@@ -28,11 +28,11 @@ This file gives what the tests cover and what they do not cover. `test/README.md
 | The low digit of A after `DRL` | The text in `doc/05` is not clear. |
 | `LDX P` | The manual does not say which value of the program counter goes to X. |
 | `ADI` to memory with C=1 | The sentence of the manual (no carry) and its operation line (`+ C`) do not agree. The cases follow the sentence. |
-| `HLT` | Not in the model. `control.lht` has an `xfail` case. |
+| `HLT` idle cycle count | The manual gives none. The model counts 1 cycle per stopped step. |
 | `OFF` | The BF flip-flop is not in the model, so the runner cannot see it. |
 | `ATP`, `CDV` | The data bus output and the divider are not visible to the runner. |
 | `ITA` with a value other than FF | The runner connects nothing to the IN port. |
-| Timer count | The model does not count TM, so it never requests IR1. `doc/` has no description of the count. |
+| Timer phase after `AM0`/`AM1` | The manual does not say whether loading TM restarts the φF divider. The model keeps the divider running. |
 | Interrupts | `interrupt.lht` follows Chapter 2, section 2-3-2, which is not yet in `doc/`. Not tested: a request that arrives during a program, and MI from the LH5810. |
 | PC-1500 address decoder, LH5810 | The runner uses a flat memory. |
 | PC-1500 emulator (keyboard, mouse, ON/BREAK, ALL RESET, window drawing) | Needs the ROM and a window. Checked by hand only. |
@@ -47,4 +47,3 @@ To close the first lines of this table, add the missing parts of the manual to `
 | A value for the IN port | `ITA` |
 | `set NAME=VALUE` between two `step` lines | An interrupt that arrives in the middle of a program |
 | `bus pc1500` | The address decoder and the LH5810 |
-| A halt state in `lh5801_model.h` | `HLT` |

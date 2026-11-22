@@ -35,7 +35,7 @@ static void fill_start_image(void)
 /* Register numbers of model_reg_get / model_reg_set (cpu_model.sail). */
 enum {
   REG_PC, REG_S, REG_X, REG_Y, REG_U, REG_V, REG_TM,
-  REG_A, REG_T, REG_IN, REG_IR, REG_PU, REG_PV, REG_DISP
+  REG_A, REG_T, REG_IN, REG_IR, REG_PU, REG_PV, REG_DISP, REG_HALT
 };
 
 static int model_ready;
@@ -112,4 +112,14 @@ void lh5801_set_regs(const struct lh5801_regs *r)
   set(REG_PU, r->pu);
   set(REG_PV, r->pv);
   set(REG_DISP, r->disp);
+}
+
+int lh5801_get_halt(void)
+{
+  return get(REG_HALT) & 1;
+}
+
+void lh5801_set_halt(int halt)
+{
+  set(REG_HALT, halt ? 1 : 0);
 }

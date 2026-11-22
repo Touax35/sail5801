@@ -26,11 +26,13 @@ struct cpu_state = {
     V  : bits(16), // V register
     T  : flags_b, // cpu flags
     TM : bits(9), // Timer
+    TMDIV : bits(6), // CPU cycles since the last timer step (phiF = CPU clock / 64)
     IN : bits(8), // input
     PU : bits(1), // General purpose flipflop
     PV : bits(1), // General purpose flipflop
     DISP : bits(1), // LCD on/off control
     IR : bits(4), // interruptions
+    HALT : bits(1), // HLT stop state, released by an acknowledged interrupt
     addr_buf : bits(16), // address buffer 
 }
 

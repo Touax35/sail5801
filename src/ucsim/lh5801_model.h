@@ -31,11 +31,17 @@ void lh5801_reset(uint16_t pc);
    set) is served first: T and P are pushed and P jumps through the
    vector, then the instruction at the vector runs. The cycles returned
    are the instruction's only. >0 cycles, 0 illegal opcode, <0 Sail
-   exception or failed decode. */
+   exception or failed decode. After HLT the CPU is stopped until an
+   interrupt is acknowledged: a step then fetches nothing and returns 1. */
 int lh5801_step(void);
 
 void lh5801_get_regs(struct lh5801_regs *r);
 void lh5801_set_regs(const struct lh5801_regs *r);
+
+/* The HLT stop state (1 = stopped). Kept out of struct lh5801_regs so that
+   a host that fills the struct field by field leaves it untouched. */
+int lh5801_get_halt(void);
+void lh5801_set_halt(int halt);
 
 #ifdef __cplusplus
 }

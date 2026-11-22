@@ -74,3 +74,52 @@ test nmi_before_timer
   expect mem 7FFE: 00
   expect mem 7FFD: 40
 end
+
+# HLT (FD B1) sets HALT and leaves P after it. While HALT is set, a step
+# fetches nothing and counts 1 cycle. Only an acknowledged interrupt
+# releases the CPU: the pushed P is the address after HLT.
+
+test hlt_wakes_on_mi
+  reg PC=4002 S=7FFF T=02 IR=4 HALT=1
+  mem FFF8: 50 00
+  mem 5000: 38
+  step
+  expect IR=0 HALT=0 T.IE=0 S=7FFC PC=5001
+  expect mem 7FFF: 02
+  expect mem 7FFE: 02
+  expect mem 7FFD: 40
+end
+
+test hlt_wakes_on_nmi_when_ie_off
+  reg PC=4002 S=7FFF IR=1 HALT=1
+  mem FFFC: 70 00
+  mem 7000: 38
+  step
+  expect IR=0 HALT=0 S=7FFC PC=7001
+  expect mem 7FFF: 00
+  expect mem 7FFE: 02
+  expect mem 7FFD: 40
+end
+
+# IE=0: the MI request is ignored, so the CPU stays stopped and the
+# INC A (DD) at P does not run.
+test hlt_stays_with_masked_mi
+  reg PC=4002 IR=4 HALT=1
+  mem 4002: DD
+  step 3
+  expect PC=4002
+  expect cycles=3
+end
+
+# The handler is RTI (8A): it returns to the NOP (38) after HLT.
+test hlt_then_rti_resumes
+  reg PC=4002 S=7FFF T=02 IR=4 HALT=1
+  mem FFF8: 50 00
+  mem 5000: 8A
+  mem 4002: 38
+  step 2
+  expect IR=0 HALT=0 PC=4003
+  expect mem 7FFF: 02
+  expect mem 7FFE: 02
+  expect mem 7FFD: 40
+end

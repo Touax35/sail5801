@@ -160,9 +160,9 @@ end
 
 # HLT stops the CPU until an interrupt: the INC A after it must not run.
 test hlt_stops_the_cpu
-  xfail HLT is not in the model: it runs as a NOP
   reg PC=4000
   mem 4000: FD B1 DD
   step 2
-  expect PC=4002
+  expect PC=4002 HALT=1
+  expect cycles=10
 end
