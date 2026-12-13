@@ -73,7 +73,7 @@
 
 // BVS (Branch if V Set)
 // If V=1, it jumps by relative address.
-// IT V=0, it executes the next program step.
+// If V=0, it executes the next program step.
 // No change takes place in flags.
 // Format
 //   BVS +i
