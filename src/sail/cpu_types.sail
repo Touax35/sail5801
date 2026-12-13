@@ -8,14 +8,8 @@ function flags_to_bits (f) = {
     0b000 @ f[H] @ f[V] @ f[Z] @ f[IE] @ f[C]
 }
 
-register f : flags_b
 function bits_to_flags (b) = {
-    f[H]  = b[4];
-    f[V]  = b[3];
-    f[Z]  = b[2];
-    f[IE] = b[1];
-    f[C]  = b[0];
-    f
+    Mk_flags_b(0b000 @ b[4 .. 0])
 }
 
 function cpu_init() = {

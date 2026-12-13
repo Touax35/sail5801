@@ -14,8 +14,7 @@ val interrupt : bits(4) -> bool
 // byte) and vh + 1 (low byte). The three interrupts use this sequence.
 val interrupt_enter : bits(16) -> unit
 function interrupt_enter(vh) = {
-    let t : bits(8) = 0b000 @ cpu.T[H] @ cpu.T[V] @ cpu.T[Z] @ cpu.T[IE] @ cpu.T[C];
-    bus_write(ME0, cpu.S, t);
+    bus_write(ME0, cpu.S, flags_to_bits(cpu.T));
     cpu.S = sub16(cpu.S, 0x01);
     reset_IE();
     bus_write(ME0, cpu.S, cpu.PC[7..0]);

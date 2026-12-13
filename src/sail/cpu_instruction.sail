@@ -1410,7 +1410,7 @@ function clause asm(ATT()) = {
 union clause ast = TTA : unit
 function clause decode_FD 0xAA = Some(TTA())
 function clause execute(TTA()) = {
-    cpu.A = 0b000 @ cpu.T[H] @ cpu.T[V] @ cpu.T[Z] @ cpu.T[IE] @ cpu.T[C];
+    cpu.A = flags_to_bits(cpu.T);
     check_Z(cpu.A);
     cpu.PC = cpu.PC + 1;
     return 9;
