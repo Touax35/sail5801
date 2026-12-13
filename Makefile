@@ -106,7 +106,7 @@ endif
 # Targets
 #==============
 
-.PHONY: all build run list test test-config isa isa-check clean help
+.PHONY: all build run list test test-config isa isa-check clean distclean help
 
 all: build
 
@@ -168,6 +168,7 @@ help:
 	@echo "  isa-check    Compare the decoder with ISA/*.csv"
 	@echo "  isa          Write the tables of the decoder to ISA/"
 	@echo "  clean        Remove build/"
+	@echo "  distclean    Remove everything that git ignores, except *.json (traces): the tree is then the repository"
 	@echo ""
 	@echo "Options (default 0 = strictly the LH5801 of the Sharp manual):"
 	@echo "  V_REGISTER=1                Add the V register instructions, ME1 SIN/SDE/LIN/LDE"
@@ -226,3 +227,13 @@ $(LIST_BIN): $(B)/list/cpu_sail.c test/runner/lh5801_list.c $(HEADLESS_SRC) $(HE
 clean:
 	rm -rf build
 	rm -f cpu_sail cpu_sail.c cpu_sail.h
+
+# The tree after distclean has only the files of the repository. Sail's SMT
+# cache, the editor and OS files and the build products are gone. The *.json
+# files (pockemul.json) stay: they are traces from outside, which no rule here
+# can rebuild.
+distclean: clean
+	rm -rf sail_smt_cache work
+	rm -f cpu_main.ml
+	find . -path ./.git -prune -o \( -name .DS_Store -o -name '*.swp' -o -name '*~' \
+		-o -name '*.o' -o -name '*.a' -o -name '*.so' \) -type f -exec rm -f {} +
