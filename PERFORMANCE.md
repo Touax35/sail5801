@@ -22,21 +22,21 @@ The numbers come from a headless loop of `lh5801_step()` on `etc/PC-1500.ROM`: 3
 | Sail without `-O` (before) | 65,600 | ×0.53 |
 | Same, plus `SDL_Delay(0)` per instruction, as the old `cpu_run` | 62,800 | ×0.51 |
 | Sail with `-O` | 623,000 | ×5.08 |
-| **Same, instruction fetch through the address decoder (now)** | **349,000** | **×2.84** |
+| Same, instruction fetch through the address decoder (now) | 349,000 | ×2.84 |
 
 On the flat bus (`src/sail/lh5801.sail`, the model of uCsim and the tests), the fetch reads the memory directly: 771,000 instructions/s, against 780,000 before the fetch change.
 
-The standalone emulator (`make run`) holds 1.3 MHz. With `--turbo` it ran at about ×4.75 before the fetch change; expect about half of that now.
+The standalone emulator (`make run`) holds 1.3 MHz. With `--turbo` it ran at about ×4.75 before the fetch change. Expect about half of that now.
 
 ## Causes, in order of weight
 
-1. **The Sail C backend ran without `-O`.** Every temporary bit vector or integer was a GMP `lbits`/`sail_int`, with a `malloc` and a `free` each time. The profile was mostly `malloc`, `free` and `__gmpz_*`. With `-O`, Sail keeps these temporaries in reused globals (`RECREATE`) and does the 16-bit arithmetic natively. The gain is ×9.5. *Fixed (step 1).*
-2. **Decode is a linear chain of about 211 clauses**: 133 `decode` and 78 `decode_FD` in `src/sail/cpu_instruction.sail`. Sail tries them in order for each instruction, and the invalid-opcode clauses come first. A hex-literal clause (`decode 0x30`) compiles to a native `==`. A binary or concatenation pattern (`0b0 @ 0b0 @ reg @ 0b0100`, `0b11111000`) compiles to a GMP `eq_bits`, even with `-O`. With `-O`, `decode` and `decode_FD` take about 42% of the time. *Step 3.*
-3. **Address decoding is modelled gate by gate on every bus access.** Each read and write goes through `chip_select`, then `TC40H139`/`TC40H138`, then `decode_region`. This was about 17% with `-O`. Since the instruction fetch also goes through the decoder (so that it sees the PV/PU banks), it costs about 44% of the speed on the PC-1500. *Step 4.*
-4. **`SDL_Delay(0)` after every instruction** in `cpu_run` was a system call of about 0.7 µs. With `-O` an instruction takes about 1.6 µs, so the delay would have been about 40% of the time. There was also no real-time clock, so a faster model would have run the PC-1500 too fast. *Fixed (step 2).*
-5. **Minor costs**: `execute` returns `int` (a GMP `sail_int`), `inst_read(int)` uses `get_slice_int`. *Step 5.* (The `lh5801_flat_mem()` compare on every access is gone: the bus is chosen by the top file.)
+1. The Sail C backend ran without `-O`. Every temporary bit vector or integer was a GMP `lbits`/`sail_int`, with a `malloc` and a `free` each time. The profile was mostly `malloc`, `free` and `__gmpz_*`. With `-O`, Sail keeps these temporaries in reused globals (`RECREATE`) and does the 16-bit arithmetic natively. The gain is ×9.5. *Fixed (step 1).*
+2. Decode is a linear chain of about 211 clauses: 133 `decode` and 78 `decode_FD` in `src/sail/cpu_instruction.sail`. Sail tries them in order for each instruction, and the invalid-opcode clauses come first. A hex-literal clause (`decode 0x30`) compiles to a native `==`. A binary or concatenation pattern (`0b0 @ 0b0 @ reg @ 0b0100`, `0b11111000`) compiles to a GMP `eq_bits`, even with `-O`. With `-O`, `decode` and `decode_FD` take about 42% of the time. *Step 3.*
+3. Address decoding is modelled gate by gate on every bus access. Each read and write goes through `chip_select`, then `TC40H139`/`TC40H138`, then `decode_region`. This was about 17% with `-O`. Since the instruction fetch also goes through the decoder (so that it sees the PV/PU banks), it costs about 44% of the speed on the PC-1500. *Step 4.*
+4. `SDL_Delay(0)` after every instruction in `cpu_run` was a system call of about 0.7 µs. With `-O` an instruction takes about 1.6 µs, so the delay took about 40% of the time. There was also no real-time clock, so a faster model would have run the PC-1500 too fast. *Fixed (step 2).*
+5. Minor costs: `execute` returns `int` (a GMP `sail_int`), `inst_read(int)` uses `get_slice_int`. *Step 5.* (The `lh5801_flat_mem()` compare on every access is gone: the bus is chosen by the top file.)
 
-Two Sail options don't help. With Sail 0.20.1, `--Ofixed-bits` and `--Ofixed-int` generate C that does not compile.
+Two Sail options do not help. With Sail 0.20.1, `--Ofixed-bits` and `--Ofixed-int` generate C that does not compile.
 
 ## Done
 
@@ -54,17 +54,17 @@ Two Sail options don't help. With Sail 0.20.1, `--Ofixed-bits` and `--Ofixed-int
 
 ## Next: 3. Pre-decoded opcode table
 
-**Why it is safe.**
+Why it is safe.
 - `decode` and `decode_FD` depend only on the byte, because the build options are fixed at compile time with `$ifdef`.
 - All 61 `ast` constructors carry only fixed-width fields, so copying an `ast` is a plain C struct copy.
 - So a table computed once from the existing clauses gives exactly the same result.
 
-**What does not change.**
+What does not change.
 - The clauses in `cpu_instruction.sail` stay the one definition of the instruction set.
 - `list.sail` keeps calling `decode` directly, so `make list` and `isa-check` test the clauses themselves.
 - `execute` is unchanged.
 
-**Code.** This touches one file, `src/sail/cpu_step.sail`: about 25 lines added and 3 changed. Put the tables before `fetch_decode_execute`:
+Code. This touches one file, `src/sail/cpu_step.sail`: about 25 lines added and 3 changed. Put the tables before `fetch_decode_execute`:
 
 ```sail
 // Decode tables. decode and decode_FD depend only on the byte, so each is
@@ -98,10 +98,10 @@ In `fetch_decode_execute`:
 ```
 
 - The tables fill themselves on the first instruction. So `main`, uCsim's `lh5801_model_init` and `lh5801_test` need no change, and the uCsim interface stays the same.
-- In the generated C, `unsigned(instr)` should be a native `int64_t` index (range 0 to 255) and the lookup a plain array access, with no `sail_int`. Check this.
-- Sail might reject `vector_init(None())` as the initial value of a register. If so, fill each table from a `vector_init` inside `decode_init` instead.
+- In the generated C, `unsigned(instr)` must be a native `int64_t` index (range 0 to 255), and the lookup must be a plain array access with no `sail_int`. Check this in the generated C.
+- Sail can reject `vector_init(None())` as the initial value of a register. If so, fill each table from a `vector_init` inside `decode_init` instead.
 
-**Expected gain.** Decode is about 42% of the time, so about ×1.6: from about 620,000 to about 1,000,000 instructions/s headless.
+Expected gain. Decode is about 42% of the time, so about ×1.6: from about 620,000 to about 1,000,000 instructions/s headless.
 
 ## Optional
 
@@ -116,7 +116,7 @@ In `fetch_decode_execute`:
 
 ## uCsim
 
-uCsim does not use this Makefile's `SAIL_FLAGS`. It runs Sail itself in `git-mirror/sim/ucsim/src/sims/lh5801.src/Makefile.in`, and that rule now has `-O` too. uCsim builds the flat-bus model (`model.mk`), which has no address decoder. These figures were measured on a uCsim built with the V register (`LH5801_V_REGISTER=1`; since 2026-11-20 the default build is the strict CPU):
+uCsim does not use this Makefile's `SAIL_FLAGS`. It runs Sail itself in `git-mirror/sim/ucsim/src/sims/lh5801.src/Makefile.in`, and that rule now has `-O` too. uCsim builds the flat-bus model (`model.mk`), which has no address decoder. These figures were measured on a uCsim built with the V register (`LH5801_V_REGISTER=1`). Since 2026-11-20 the default build is the strict CPU.
 
 | | Without `-O` | With `-O` |
 |---|---|---|

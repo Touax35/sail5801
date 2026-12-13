@@ -7,10 +7,10 @@
 - With no option, the model is strictly the LH5801 of the Sharp manual. Before, `cpu.sail` contained `$define V_REGISTER`, so the V register was always on.
 - `V_REGISTER`, `NEW_MNEMONICS` and `LOG_LEVEL_ALL` are `make` variables (0 or 1). They are passed to Sail with `-D`. No source file is edited to change an option.
 - `V_REGISTER=1` is the only CPU extension. It adds:
-  - the V register instructions. `PSH V` (FD B8) and `POP V` (FD 3A) are among them; before, they were always decoded;
-  - `SIN`, `SDE`, `LIN` and `LDE` on ME1 (`FD 41` to `FD 77`), which lhTools decodes as `STI#`, `STD#`, `LDI#` and `LDD#`. The model gives them the ME0 cycle count + 4, like the other ME1 instructions;
+  - the V register instructions. `PSH V` (FD B8) and `POP V` (FD 3A) are among them. Before, they were always decoded.
+  - `SIN`, `SDE`, `LIN` and `LDE` on ME1 (`FD 41` to `FD 77`), which lhTools decodes as `STI#`, `STD#`, `LDI#` and `LDD#`. The model gives them the ME0 cycle count + 4, like the other ME1 instructions.
   - `VEJ` F8, FA, FC and FE. The separate option `VEJ_ON_INTERRUPT_VECTORS` is removed.
-- `ISA/` has two tables: `lh5801.csv` (strict) and `lh5801v.csv` (`V_REGISTER=1`). The `NEW_MNEMONICS` tables are no longer committed; `make list NEW_MNEMONICS=1` prints them.
+- `ISA/` has two tables: `lh5801.csv` (strict) and `lh5801v.csv` (`V_REGISTER=1`). The `NEW_MNEMONICS` tables are no longer committed. `make list NEW_MNEMONICS=1` prints them.
 - Each combination of options is built in its own directory, `build/<options>/`.
 
 ### Speed
@@ -20,7 +20,7 @@
 
 ### Corrections to follow the manual
 
-- The instruction fetch goes through the address decoder, as a data read does. Before, it read the ME0 memory directly, so a program in a bank that PV/PU select (CE-158 at 8000H-9FFFH) ran from the wrong memory. On the PC-1500 the model runs at 349,000 instructions per second instead of 623,000; with flat memory (uCsim, the tests) the speed does not change.
+- The instruction fetch goes through the address decoder, as a data read does. Before, it read the ME0 memory directly, so a program in a bank that PV/PU select (CE-158 at 8000H-9FFFH) ran from the wrong memory. On the PC-1500 the model runs at 349,000 instructions per second instead of 623,000. With flat memory (uCsim, the tests) the speed does not change.
 
 - `AM1` writes A to TM0..TM7 and 1 to TM8. Before, it set the DISP flip-flop and did not change TM.
 - `TTA` sets Z when T is 00. Before, it did not change Z.
@@ -34,13 +34,13 @@
 - New key mapping and keyboard (see "PC-1500 emulator" in `README.md`). Several keys can be down at the same time, and a key stays down until its host key is released. Before, only one key was kept and any other SDL event released it.
 - Characters typed on the host follow its keyboard layout. Those that need SHIFT on the PC-1500 (`! " # $ % & < > ? : , ; @ ^`) are sent as SHIFT, then the key that carries them.
 - F12 is the ON/BREAK key, on PB7 of the LH5810. A running BASIC program stops with `BREAK IN <line>`.
-- Ctrl+F12 is the ALL RESET switch. The CPU resets as the RESET pin does (IE, IR0 to IR2, PU and PV reset, P loaded from FFFE and FFFF; the other registers are kept). All the LH5810 registers go to 0. The memory is kept.
+- Ctrl+F12 is the ALL RESET switch. The CPU resets as the RESET pin does (IE, IR0 to IR2, PU and PV reset, P loaded from FFFE and FFFF). The CPU keeps the other registers. All the LH5810 registers go to 0. The memory is kept.
 - Optional CE-155 8 KB RAM module: `--ce155`, or `make run CE155=1`. The PC-1500 decode then also maps RAM at 3800H-3FFFH and 4800H-5FFFH (S1 to S3). Off by default.
 - Extended RAM, a development option that is not a real module: `--xram`, or `make run XRAM=1`. RAM in the open-bus ME0 areas 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH. Off by default.
 - `--load ADDR,FILE`, or `make run LOAD=ADDR,FILE`: writes FILE into memory before the first instruction. The new host hook `host_mem_ready_c` is called by `main` right after `mem_init`, so the contents are not overwritten, and the ROM's cold start and ALL RESET keep them. Sail's `-b` loads before `mem_init` and is only good for the ROM.
 - LH5810: MSK, IF and DDB registers. A rising edge of PB7 in input mode sets IF1. The INT output (IF AND MSK) drives the MI input of the CPU.
 - The window shows the whole calculator, laid out after photos of a real PC-1500. Before, it showed red dots and one line of debug text on black.
-  - The LCD has the photos' colours, dot pitch and annunciator places. The dots sit on whole screen pixels, so all dots and gaps are equal at any size. The matrix shows 7 rows, as the glass has; row 8 of the display memory is not drawn.
+  - The LCD has the photos' colours, dot pitch and annunciator places. The dots sit on whole screen pixels, so all dots and gaps are equal at any size. The matrix shows 7 rows, as the glass has. Row 8 of the display memory is not drawn.
   - Under it, a simplified keyboard: rounded keys at their places, their shifted legends, and their host keys in blue badges. Held keys and ON are drawn pressed.
   - A click on a key presses it until the mouse button is released.
   - The window opens at 1400 x 616, can be resized and keeps its shape.
@@ -50,7 +50,7 @@
 ### CPU and PC-1500 split
 
 - The Sail sources are in three parts: the LH5801 (`cpu_*.sail`), the flat bus (`bus_flat.sail`) and the PC-1500 (`pc1500_*.sail`: address decoder, LH5810, display, ALL RESET, run loop, `main`). A top file picks the bus: `lh5801.sail` (uCsim, the tests, lhconf), `pc1500.sail` (the emulator), `list.sail` (the instruction table). `cpu.sail` and `cpu_bus.sail` are gone.
-- The board defines `bus_data`, `bus_store` and `in_port_select`; the CPU adds the log entries (`bus_read`, `bus_write`). The RESET pin is `cpu_reset_pin`; ALL RESET is `pc1500_all_reset` (RESET pin, then the LH5810).
+- The board defines `bus_data`, `bus_store` and `in_port_select`. The CPU adds the log entries (`bus_read`, `bus_write`). The RESET pin is `cpu_reset_pin`. ALL RESET is `pc1500_all_reset` (RESET pin, then the LH5810).
 - The runtime switch `lh5801_flat_mem()` is no longer read: the bus is chosen at build time. `lh5801_set_flat_mem` stays, with no effect, for its callers.
 - `lh5801_model_init` writes the PC-1500 start image of ME0 itself (it called the Sail `mem_init`, which is now in the PC-1500 part).
 - `model.mk` gives the top file and the `--c-preserve` list of the flat-bus model, for this Makefile and for uCsim's `Makefile.in`.

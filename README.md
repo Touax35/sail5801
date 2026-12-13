@@ -28,16 +28,12 @@ Each combination of options has its own directory in `build/`: `build/strict`, `
 - GMP: `brew install gmp`, or `apt-get install libgmp-dev`
 - SDL3, for the emulator only: `brew install sdl3`
 
-See [PREREQUISITES.md](PREREQUISITES.md) for the full list:
-- versions;
-- which targets need what;
-- the run-time font of the emulator;
-- install commands for macOS and Debian/Ubuntu.
+[PREREQUISITES.md](PREREQUISITES.md) has the full list. It gives the versions, which targets need what, the run-time font of the emulator, and install commands for macOS and Debian/Ubuntu.
 
 ## Use
 
 ```bash
-make test                  # all tests; needs no SDL and no ROM
+make test                  # all tests. Needs no SDL and no ROM
 make list                  # instruction table of the strict CPU, as CSV
 make list V_REGISTER=1     # instruction table with the V register
 make run                   # build and run the PC-1500 emulator (strict CPU)
@@ -52,7 +48,7 @@ make help
 
 | Path | Contents |
 |---|---|
-| `src/sail/` | The Sail model, in three parts. The LH5801: `cpu_*.sail` (`cpu_core_h.sail` and `cpu_core.sail` list them; `cpu_model.sail` has the functions that C hosts call). The buses: `bus_flat.sail`, and the PC-1500 in `pc1500_*.sail` (address decoder, LH5810, display, ALL RESET, run loop). The top files: `lh5801.sail` (LH5801 on the flat bus), `pc1500.sail` (the emulator), `list.sail` (the instruction table). |
+| `src/sail/` | The Sail model, in three parts. The LH5801: `cpu_*.sail` (`cpu_core_h.sail` and `cpu_core.sail` list them. `cpu_model.sail` has the functions that C hosts call). The buses: `bus_flat.sail`, and the PC-1500 in `pc1500_*.sail` (address decoder, LH5810, display, ALL RESET, run loop). The top files: `lh5801.sail` (LH5801 on the flat bus), `pc1500.sail` (the emulator), `list.sail` (the instruction table). |
 | `model.mk` | The top file and the `--c-preserve` list of the flat-bus model, read by this Makefile and by uCsim's `Makefile.in`. |
 | `src/c/` | The SDL3 PC-1500 emulator: `cpu_main.c` (window, events, host key mapping, the `--ce155`, `--xram`, `--turbo` and `--load` options), `pc1500_view.c` (drawing of the display and the keyboard), `pc1500_font.c` (TrueType text, with the vendored `stb_truetype.h`, public domain or MIT), `pc1500_keys.c` (key matrix, tap queue, ON and ALL RESET), `cpu_rts.c` (hooks between the model and the emulator). |
 | `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`), and the stubs of the emulator's host functions (`rts_stub.c`). uCsim and the tests use it. See [uCsim interface](#ucsim-interface). |
@@ -64,7 +60,7 @@ make help
 ## Known differences from the manual
 
 - `OFF` runs as `NOP`: the BF flip-flop is not in the model.
-- `HLT` stops the CPU until an interrupt is acknowledged (IR0, or IR1 and IR2 when IE is set). The manual gives no cycle count for a stopped CPU; the model counts 1 cycle per step.
+- `HLT` stops the CPU until an interrupt is acknowledged (IR0, or IR1 and IR2 when IE is set). The manual gives no cycle count for a stopped CPU. The model counts 1 cycle per step.
 - The timer TM steps once every 64 CPU cycles (φF = crystal / 128, CPU clock = crystal / 2) and sets IR1 when it reaches 1FF, as in Chapter 2, section 2-3-1. The cycles of the interrupt entry are not counted: the manual gives none. The three interrupt requests are served as in section 2-3-2.
 - The manual calls this instruction `EOR` (exclusive OR). The disassembler uses the manual name.
 
@@ -77,12 +73,12 @@ make help
 | Function | File | Use in uCsim |
 |---|---|---|
 | `lh5801_model_init`, `lh5801_reset`, `lh5801_step`, `lh5801_get_regs`, `lh5801_set_regs` | `src/ucsim/lh5801_model.h` | Start, reset, one instruction, register exchange |
-| `lh5801_get_halt`, `lh5801_set_halt` | `src/ucsim/lh5801_model.h` | The `HLT` stop state (not used by uCsim; the test runner uses it) |
+| `lh5801_get_halt`, `lh5801_set_halt` | `src/ucsim/lh5801_model.h` | The `HLT` stop state (uCsim does not use it. The test runner does) |
 | `lh5801_set_mem_hooks`, `lh5801_set_in_hook` | `src/c/lh5801_hooks.h` | Memory and IN port reads go to uCsim |
 | `lh5801_set_flat_mem(1)` | `src/c/lh5801_hooks.h` | No effect: the flat-bus model has no address decoder |
 | `lh5801_key_matrix` | `src/c/lh5801_hooks.h` | IN port value for uCsim's `KEY` register |
 
-- `lh5801_model.c` calls only Sail functions: `fetch_decode_execute`, and `model_reset`, `model_reg_get` and `model_reg_set` from `src/sail/cpu_model.sail` (registers by number). It never reads the fields of the generated `cpu_state`. Nothing in the model calls them, so `model.mk` lists them for `--c-preserve`; a new one goes there.
+- `lh5801_model.c` calls only Sail functions: `fetch_decode_execute`, and `model_reset`, `model_reg_get` and `model_reg_set` from `src/sail/cpu_model.sail` (registers by number). It never reads the fields of the generated `cpu_state`. Nothing in the model calls them, so `model.mk` lists them for `--c-preserve`. A new one goes there.
 - `lh5801_step` serves a pending interrupt request first (IR0, or IR1 and IR2 when IE is set), then runs the instruction at the vector. The cycles it returns are those of the instruction. After `HLT`, a step that acknowledges no interrupt fetches nothing and returns 1.
 - `rts_stub.c` stands in for the emulator's host functions. Its `host_poll_c` returns 0: no ON key, no ALL RESET. Its `host_mem_ready_c` does nothing: uCsim loads its image itself.
 - The flat bus has no PC-1500 hardware: no address decoder, no LH5810, no display. The IN port hook always receives 00 as the column select, so `lh5801_key_matrix` never reports a key (uCsim's `KEY` register has no effect). This was already so before the CPU/board split.
@@ -120,7 +116,7 @@ The emulator takes these options before the Sail options (`-b`, ...):
 | `--turbo` | `TURBO=1` | Run as fast as the host can. Without it, the CPU runs at its 1.3 MHz clock |
 | `--load ADDR,FILE` | `LOAD=ADDR,FILE ...` | Write FILE into memory (ME0) at ADDR before the first instruction. Up to 8 |
 
-Sail's own `-b ADDR,FILE` loads before the model's memory initialisation, which fills 0000H-7FFFH. So `-b` is only good for the ROM. `--load` writes after that initialisation, so the contents are in RAM when the CPU starts. The ROM's cold start and ALL RESET leave them in place. For example, `forth/cam5801-12` (`make sail`) puts CamelForth at 3800H this way, and you start it from BASIC with `CALL &3800`.
+Sail's own `-b ADDR,FILE` loads before the model's memory initialisation, which fills 0000H-7FFFH. So use `-b` only for the ROM. `--load` writes after that initialisation, so the contents are in RAM when the CPU starts. The ROM's cold start and ALL RESET leave them in place. For example, `forth/cam5801-12` (`make sail`) puts CamelForth at 3800H this way, and you start it from BASIC with `CALL &3800`.
 
 ### Window
 
@@ -137,7 +133,7 @@ After a cold start or an ALL RESET the ROM shows `NEW0?:CHECK`. Press ON (F12), 
 
 ### Keys
 
-The diagram follows the layout of the PC-1500 keyboard. In each key: top right, the shifted legend; middle, the PC-1500 key; bottom, the host key. An empty bottom line means that the host key is the same as the PC-1500 key. `⇧` is host Shift, `⌫` is Backspace.
+The diagram follows the layout of the PC-1500 keyboard. Each key shows the shifted legend at the top right, the PC-1500 key in the middle, and the host key at the bottom. An empty bottom line means that the host key is the same as the PC-1500 key. `⇧` is host Shift, `⌫` is Backspace.
 
 ```text
 ┌─────┐         ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐                                                ┌───────┐ ┌──────┐ ┌───────┐
@@ -167,13 +163,13 @@ The diagram follows the layout of the PC-1500 keyboard. In each key: top right, 
 └─────┘ └──────┘ └─────┘ └───────────────┘ └─────┘ └─────┘ └────────┘                      └──────┘ └──────┘ └──────┘ └──────┘ └──────┘
 ```
 
-Keys outside the diagram: **Ctrl+F12** is the ALL RESET switch.
+Keys outside the diagram: Ctrl+F12 is the ALL RESET switch.
 
-- **Held keys.** Letters, keypad digits, arrows, F1 to F12, Return, Space and Backspace hold the PC-1500 key while the host key is down. Several keys can be down at the same time.
-- **Typed characters.** Digits and `. - * / + = ( ) ! " # $ % & < > ? : , ; @ ^` come from the text of the host keyboard layout, so they follow AZERTY, QWERTZ and other layouts. A character that needs SHIFT on the PC-1500 is sent as SHIFT, then the key.
-- **Host Shift** is only a modifier. Tab is the PC-1500 SHIFT key.
-- **Mouse.** A click on a key of the picture holds it while the button is down.
-- **Taps are queued.** Each one stays down until the ROM has scanned its key column 24 times, then stays up for 24 scans.
+- Held keys. Letters, keypad digits, arrows, F1 to F12, Return, Space and Backspace hold the PC-1500 key while the host key is down. Several keys can be down at the same time.
+- Typed characters. Digits and `. - * / + = ( ) ! " # $ % & < > ? : , ; @ ^` come from the text of the host keyboard layout, so they follow AZERTY, QWERTZ and other layouts. A character that needs SHIFT on the PC-1500 is sent as SHIFT, then the key.
+- Host Shift is a modifier only. Tab is the PC-1500 SHIFT key.
+- Mouse. A click on a key of the picture holds it while the button is down.
+- Taps are queued. Each one stays down until the ROM has scanned its key column 24 times, then stays up for 24 scans.
 
 Tab then a key types its shifted legend. Some legends also have a host key that sends the pair:
 

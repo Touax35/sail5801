@@ -8,7 +8,7 @@ This page lists what you need to install to build and run `sail-lh5801`. Which i
 | `make run`, `make build` (the PC-1500 emulator) | Core + [Emulator](#emulator) |
 | `LOG_LEVEL_ALL=1` | Core + Emulator + a [PockEmul trace](#optional) |
 
-The versions are the ones this repository is built and tested with, on macOS (Apple silicon). Older or newer versions may work but are untested.
+The versions are the ones this repository is built and tested with, on macOS (Apple silicon). Older or newer versions can work but are untested.
 
 ## Core
 
@@ -21,11 +21,11 @@ The versions are the ones this repository is built and tested with, on macOS (Ap
 | A C11 compiler (`cc`) | Apple clang 21 | Everything. The sources use `stdatomic.h` and `stdbool.h`. |
 | GNU make | 3.81 | The Makefile |
 | pkg-config | — | Finds GMP and SDL3. Without it, the Makefile falls back to `brew --prefix` for GMP. |
-| POSIX tools | — | `sort` (with `LC_ALL=C`), `diff`, `grep`, `cat`: used by `make list`, `make isa`, `make isa-check` |
+| POSIX tools | — | `sort` (with `LC_ALL=C`), `diff`, `grep`, `cat`. `make list`, `make isa` and `make isa-check` use them |
 
 The Makefile finds Sail through opam: `SAIL ?= $(opam var sail:bin)/sail` and `SAIL_DIR ?= $(opam var sail:share)`. Either select the right opam switch, or pass `SAIL=` and `SAIL_DIR=` to `make`.
 
-**zlib is not needed.** The Makefile links `-lz`, but no source and no file of the Sail runtime includes `zlib.h`. The test runner links, and `make test` passes, without it.
+zlib is not needed. The Makefile links `-lz`, but no source and no file of the Sail runtime includes `zlib.h`. The test runner links, and `make test` passes, without it.
 
 ## Emulator
 
@@ -73,7 +73,7 @@ opam install sail
 sudo apt-get install build-essential pkg-config libgmp-dev z3 opam
 opam init && eval $(opam env)
 opam install sail
-sudo apt-get install libsdl3-dev       # emulator only; where packaged, otherwise build SDL3 from source
+sudo apt-get install libsdl3-dev       # emulator only. If your system has no package, build SDL3 from source
 sudo apt-get install fonts-liberation  # emulator labels
 ```
 
@@ -84,7 +84,7 @@ opam var sail:version        # 0.20.1
 which z3                     # a path
 pkg-config --modversion gmp  # 6.x
 pkg-config --modversion sdl3 # 3.x, emulator only
-make test                    # all tests pass; needs no SDL and no ROM
+make test                    # all tests pass. Needs no SDL and no ROM
 ```
 
 ## Projects that reuse the model
