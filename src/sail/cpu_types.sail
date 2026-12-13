@@ -50,11 +50,7 @@ function reset_H() = {
 
 // V
 function check_V(v) = {
-    if v == 0b1 then {
-      cpu.T[V] = 0b1;
-    } else {
-      cpu.T[V] = 0b0;
-    };
+    set_V(v);
 }
 function _set_V_0b1() = {
     cpu.T[V] = 0b1;
@@ -97,7 +93,7 @@ function reset_IE() = {
 
 // C
 function check_C(d) = {
-    cpu.T[C] = d;
+    set_C(d);
 }
 function _set_C_0b1() = {
     cpu.T[C] = 0b1;

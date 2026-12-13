@@ -24,23 +24,27 @@ function interrupt_enter(vh) = {
     cpu.PC = bus_read(ME0, vh) @ bus_read(ME0, vh + 0x0001);
 }
 
+// Reset the flipflop of request n, then enter through its vector. Always
+// returns true: the request was acknowledged.
+val interrupt_serve : (range(0, 2), bits(16)) -> bool
+function interrupt_serve(n, vh) = {
+    cpu.IR[n] = 0b0;
+    interrupt_enter(vh);
+    true
+}
+
 // IR0 non-maskable (FFFC), IR1 timer (FFFA), IR2 maskable (FFF8), in
 // this order of priority. IE gates IR1 and IR2 only. The flipflop of the
 // interrupt that is served is reset. Returns true when an interrupt
 // was acknowledged.
 function interrupt(ir) = {
+    let ie : bool = cpu.T[IE] == 0b1;
     if ir[0] == 0b1 then {
-        cpu.IR[0] = 0b0;
-        interrupt_enter(0xFFFC);
-        true
-    } else if (ir[1] == 0b1) & (cpu.T[IE] == 0b1) then {
-        cpu.IR[1] = 0b0;
-        interrupt_enter(0xFFFA);
-        true
-    } else if (ir[2] == 0b1) & (cpu.T[IE] == 0b1) then {
-        cpu.IR[2] = 0b0;
-        interrupt_enter(0xFFF8);
-        true
+        interrupt_serve(0, 0xFFFC)
+    } else if (ir[1] == 0b1) & ie then {
+        interrupt_serve(1, 0xFFFA)
+    } else if (ir[2] == 0b1) & ie then {
+        interrupt_serve(2, 0xFFF8)
     } else {
         false
     }
