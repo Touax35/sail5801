@@ -103,7 +103,7 @@
 // Operation
 //   0 → IE
 
-// AMO (Acc to Tm and 0)
+// AM0 (Acc to Tm and 0)
 // The contents of the accumulator are transferred to the timer register (TM). Since the timer register consists of 9 bits, the accumulator contents are transferred to the low order 8 bits of the register and "O" is entered in the highest order bit.
 // No change takes place in other flags.
 // Format
@@ -113,7 +113,7 @@
 // 0 → TM8
 
 // AM1 (Acc to Tm and 1)
-// Same as AMO, but "1" is entered in the highest order bit.
+// Same as AM0, but "1" is entered in the highest order bit.
 // No change takes place in other flags.
 // Format
 //   AM1

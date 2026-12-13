@@ -59,7 +59,7 @@
 // If H=1, it performs the vector subroutine jump, the same as in the VMJ instruction.
 // If H=0, the control proceeds to the succeeding program step.
 // Format
-//   VIS i
+//   VHS i
 
 // VHR (Vector subroutine jump if H Reset)
 // If H=0, it performs the vector subroutine jump, the same as in the VMJ instruction.

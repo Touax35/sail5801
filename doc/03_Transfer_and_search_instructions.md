@@ -66,9 +66,9 @@
 // The contents of the R register, stack pointer, or program counter are transferred to the X register.
 // No change takes place in flags.
 // Format
-//   IDX Rreg
-//   IDX S
-//   IDX P
+//   LDX Rreg
+//   LDX S
+//   LDX P
 // Operation
 //   [Operand] → Xreg
 

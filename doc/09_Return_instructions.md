@@ -3,7 +3,7 @@
 // RTN (ReTurN from subroutine)
 // The next instruction will be fetched from the address indicated by the program counter.
 // Format
-//   RIN
+//   RTN
 // Operation
 //   S + 1→ S
 //   (S) → PH
