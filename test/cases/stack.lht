@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky
+
 # Stack: S points to the next free byte and decreases on a push.
 # Reference: doc/03 (PSH, POP), doc/08 (SJP), doc/09 (RTN)
 #

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky
+
 # CPU control instructions and the T register transfers.
 # Reference: doc/06_CPU_control_instructions.md, doc/03 (ATT, TTA)
 #

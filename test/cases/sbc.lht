@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky
+
 # SBC and SBI: A - [operand] - nC -> A, done as A + n[operand] + C -> A.
 # C=1 after the instruction means "no borrow".
 # Reference: doc/01_Add_subtract_and_logical_instructions.md

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky
+
 # Self-test of the runner. Every case here has a wrong expectation.
 # "make test" runs this file with --expect-fail: the run fails if the
 # runner accepts any of them. One case per kind of check.

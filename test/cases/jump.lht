@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky
+
 # JMP, BCH, the conditional branches and LOP.
 # The displacement is added to (+i) or subtracted from (-i) the address of
 # the next instruction. No flag changes.

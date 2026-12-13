@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky
+
 # V_REGISTER=1: VEJ F8, FA, FC and FE.
 # The manual stops VEJ at F6, because FFF8 to FFFF contain the interrupt
 # and reset vectors. These calls jump through the same vectors, as the

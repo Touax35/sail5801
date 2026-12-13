@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky
+
 # ROL, ROR, SHL, SHR, DRL, DRR, AEX.
 # Reference: doc/05_Rotate_and_shift_instructions.md
 #

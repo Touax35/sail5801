@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky
+
 # ADI: add immediate data to A or to the external memory.
 # Reference: doc/01_Add_subtract_and_logical_instructions.md
 #

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky
+
 # Relative branches: the displacement is added to (+) or subtracted from (-)
 # the address of the next instruction.
 # Reference: doc/07_Jump_instructions.md

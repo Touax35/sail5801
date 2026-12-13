@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Lionel Tchernatinsky
+
 # CPA, CPI, CIN, BIT, BII: the flags change, the operands do not.
 # Reference: doc/02_Compare_and_bit_test.md, doc/04 (CIN)
 #

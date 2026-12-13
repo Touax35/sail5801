@@ -1,5 +1,10 @@
 # Instruction tables
 
+SPDX-License-Identifier: GPL-3.0-or-later
+Copyright (C) 2026 Lionel Tchernatinsky
+
+The two CSV files cannot hold a header (`make isa-check` compares them with the decoder output line by line). They are licensed under GPL-3.0-or-later, like the rest of the repository (see `LICENSE`).
+
 Each file is the instruction table that the decoder gives for one value of `V_REGISTER`, with the manual's mnemonics. One line is `mnemonic,operands,bytes`. `INV` is an opcode that is not an instruction.
 
 | File | Options | Contents |

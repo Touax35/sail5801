@@ -1,5 +1,8 @@
 # Test plan
 
+SPDX-License-Identifier: GPL-3.0-or-later
+Copyright (C) 2026 Lionel Tchernatinsky
+
 This file gives what the tests cover and what they do not cover. `test/README.md` gives the test format.
 
 ## Configurations
