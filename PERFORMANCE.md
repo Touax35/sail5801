@@ -32,7 +32,7 @@ The standalone emulator (`make run`) holds 1.3 MHz. With `--turbo` it ran at abo
 
 1. The Sail C backend ran without `-O`. Every temporary bit vector or integer was a GMP `lbits`/`sail_int`, with a `malloc` and a `free` each time. The profile was mostly `malloc`, `free` and `__gmpz_*`. With `-O`, Sail keeps these temporaries in reused globals (`RECREATE`) and does the 16-bit arithmetic natively. The gain is ×9.5. *Fixed (step 1).*
 2. Decode is a linear chain of about 211 clauses: 133 `decode` and 78 `decode_FD` in `src/sail/cpu_instruction.sail`. Sail tries them in order for each instruction, and the invalid-opcode clauses come first. A hex-literal clause (`decode 0x30`) compiles to a native `==`. A binary or concatenation pattern (`0b0 @ 0b0 @ reg @ 0b0100`, `0b11111000`) compiles to a GMP `eq_bits`, even with `-O`. With `-O`, `decode` and `decode_FD` take about 42% of the time. *Step 3.*
-3. Address decoding is modelled gate by gate on every bus access. Each read and write goes through `chip_select`, then `TC40H139`/`TC40H138`, then `decode_region`. This was about 17% with `-O`. Since the instruction fetch also goes through the decoder (so that it sees the PV/PU banks), it costs about 44% of the speed on the PC-1500. *Step 4.*
+3. Address decoding is modelled gate by gate on every bus access. Each read and write goes through `chip_select`, then `TC40H139`/`TC40H138`, then `decode_region`. This was about 17% with `-O`. The instruction fetch also goes through the decoder, so that it sees the PV/PU banks. Together, this costs about 44% of the speed on the PC-1500. *Step 4.*
 4. `SDL_Delay(0)` after every instruction in `cpu_run` was a system call of about 0.7 µs. With `-O` an instruction takes about 1.6 µs, so the delay took about 40% of the time. There was also no real-time clock, so a faster model would have run the PC-1500 too fast. *Fixed (step 2).*
 5. Minor costs: `execute` returns `int` (a GMP `sail_int`), `inst_read(int)` uses `get_slice_int`. *Step 5.* (The `lh5801_flat_mem()` compare on every access is gone: the bus is chosen by the top file.)
 
@@ -47,7 +47,7 @@ Two Sail options do not help. With Sail 0.20.1, `--Ofixed-bits` and `--Ofixed-in
 ### 2. Throttle instead of `SDL_Delay(0)` per instruction
 
 - `src/sail/pc1500_main.sail`: `cpu_run` adds up the cycles of each instruction. When it reaches `throttle_slice` (13,000 cycles, 10 ms at 1.3 MHz), it calls `host_throttle_c(cycles)` once.
-- `src/c/cpu_rts.c`: `host_throttle_c` adds the cycles to the emulated time and sleeps (`SDL_DelayNS`) while the emulation is ahead of `SDL_GetTicksNS()`. If it falls more than 100 ms behind (the host was busy, or the window was dragged), it drops that time instead of running flat out to catch up.
+- `src/c/cpu_rts.c`: `host_throttle_c` adds the cycles to the emulated time and sleeps (`SDL_DelayNS`) while the emulation is ahead of `SDL_GetTicksNS()`. If it falls more than 100 ms behind, it drops that time. It does not run flat out to catch up. The host can be busy, or the window can be dragged.
 - `--turbo` (`make run TURBO=1`, option of `src/c/cpu_main.c`) skips the sleep.
 - `src/ucsim/rts_stub.c`: `host_throttle_c` does nothing in the headless builds. uCsim and the tests step the model themselves.
 - `SDL_Delay()` is still called per instruction in the `LOG_LEVEL_ALL` trace loop. That mode is slow anyway, and its pace follows `pockemul.json`.
@@ -98,7 +98,7 @@ In `fetch_decode_execute`:
 ```
 
 - The tables fill themselves on the first instruction. So `main`, uCsim's `lh5801_model_init` and `lh5801_test` need no change, and the uCsim interface stays the same.
-- In the generated C, `unsigned(instr)` must be a native `int64_t` index (range 0 to 255), and the lookup must be a plain array access with no `sail_int`. Check this in the generated C.
+- In the generated C, `unsigned(instr)` must be a native `int64_t` index (range 0 to 255). The lookup must be a plain array access with no `sail_int`. Check this.
 - Sail can reject `vector_init(None())` as the initial value of a register. If so, fill each table from a `vector_init` inside `decode_init` instead.
 
 Expected gain. Decode is about 42% of the time, so about ×1.6: from about 620,000 to about 1,000,000 instructions/s headless.

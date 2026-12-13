@@ -50,7 +50,7 @@ make help
 |---|---|
 | `src/sail/` | The Sail model, in three parts. The LH5801: `cpu_*.sail` (`cpu_core_h.sail` and `cpu_core.sail` list them. `cpu_model.sail` has the functions that C hosts call). The buses: `bus_flat.sail`, and the PC-1500 in `pc1500_*.sail` (address decoder, LH5810, display, ALL RESET, run loop). The top files: `lh5801.sail` (LH5801 on the flat bus), `pc1500.sail` (the emulator), `list.sail` (the instruction table). |
 | `model.mk` | The top file and the `--c-preserve` list of the flat-bus model, read by this Makefile and by uCsim's `Makefile.in`. |
-| `src/c/` | The SDL3 PC-1500 emulator: `cpu_main.c` (window, events, host key mapping, the `--ce155`, `--xram`, `--turbo` and `--load` options), `pc1500_view.c` (drawing of the display and the keyboard), `pc1500_font.c` (TrueType text, with the vendored `stb_truetype.h`, public domain or MIT), `pc1500_keys.c` (key matrix, tap queue, ON and ALL RESET), `cpu_rts.c` (hooks between the model and the emulator). |
+| `src/c/` | The SDL3 PC-1500 emulator: The files are:<br>`cpu_main.c`: window, events, host key mapping, and the `--ce155`, `--xram`, `--turbo` and `--load` options.<br>`pc1500_view.c`: drawing of the display and the keyboard.<br>`pc1500_font.c`: TrueType text, with the vendored `stb_truetype.h` (public domain or MIT).<br>`pc1500_keys.c`: key matrix, tap queue, ON and ALL RESET.<br>`cpu_rts.c`: hooks between the model and the emulator. |
 | `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`), and the stubs of the emulator's host functions (`rts_stub.c`). uCsim and the tests use it. See [uCsim interface](#ucsim-interface). |
 | `doc/` | The instruction descriptions of the Sharp manual, transcribed. |
 | `ISA/` | The instruction tables: `lh5801.csv` (strict) and `lh5801v.csv` (`V_REGISTER=1`). |
@@ -61,7 +61,7 @@ make help
 
 - `OFF` runs as `NOP`: the BF flip-flop is not in the model.
 - `HLT` stops the CPU until an interrupt is acknowledged (IR0, or IR1 and IR2 when IE is set). The manual gives no cycle count for a stopped CPU. The model counts 1 cycle per step.
-- The timer TM steps once every 64 CPU cycles (φF = crystal / 128, CPU clock = crystal / 2) and sets IR1 when it reaches 1FF, as in Chapter 2, section 2-3-1. The cycles of the interrupt entry are not counted: the manual gives none. The three interrupt requests are served as in section 2-3-2.
+- The timer TM steps once every 64 CPU cycles and sets IR1 when it reaches 1FF, as in Chapter 2, section 2-3-1. Here φF = crystal / 128, and CPU clock = crystal / 2. The model does not count the cycles of the interrupt entry, because the manual gives none. The three interrupt requests are served as in section 2-3-2.
 - The manual calls this instruction `EOR` (exclusive OR). The disassembler uses the manual name.
 
 `test/TESTPLAN.md` lists what the tests do not verify.
@@ -84,7 +84,13 @@ make help
 - The flat bus has no PC-1500 hardware: no address decoder, no LH5810, no display. The IN port hook always receives 00 as the column select, so `lh5801_key_matrix` never reports a key (uCsim's `KEY` register has no effect). This was already so before the CPU/board split.
 - `lh5801_model_init` writes the PC-1500 start image (FF, and 00 at 7600H-7FFFH) through the memory hooks, as the emulator's `mem_init` does.
 
-After a change to these files or to the Sail model, rebuild uCsim (`make` in `git-mirror/build/sim/ucsim/src/sims/lh5801.src`), copy its `ucsim_lh5801` to `git-mirror/build/bin/` (the binary that the regression runs), and run `./lh5801-regress.py --smoke` from the parent directory. `make test` does not build uCsim.
+After a change to these files or to the Sail model, do these steps:
+
+1. Rebuild uCsim: run `make` in `git-mirror/build/sim/ucsim/src/sims/lh5801.src`.
+2. Copy its `ucsim_lh5801` to `git-mirror/build/bin/`. The regression runs this binary.
+3. Run `./lh5801-regress.py --smoke` from the parent directory.
+
+`make test` does not build uCsim.
 
 ## PC-1500 emulator
 
@@ -100,7 +106,7 @@ After a change to these files or to the Sail model, rebuild uCsim (`make` in `gi
 
 Optional, off by default:
 
-- A CE-155 8 KB RAM module (`--ce155`, or `make run CE155=1`). It adds RAM at 3800H-3FFFH (module area) and 4800H-5FFFH (S1 to S3 of the address decoder), so that RAM runs from 3800H to 5FFFH with the internal 4000H-47FFH.
+- A CE-155 8 KB RAM module (`--ce155`, or `make run CE155=1`). It adds RAM at 3800H-3FFFH (module area) and 4800H-5FFFH (S1 to S3 of the address decoder). With the internal 4000H-47FFH, RAM then runs from 3800H to 5FFFH.
 - Extended RAM (`--xram`, or `make run XRAM=1`). This is a development option, not a real module. It puts RAM in the open-bus ME0 areas 0000H-3FFFH, 4800H-6FFFH (S1 to S5) and 8000H-BFFFH. RAM then runs from 0000H to 6FFFH, plus 16 KB at 8000H. `forth/forthsh` (`make sail`) uses it.
 
 The LH5810 serial interface, the clock chip, the printer and the battery indicator are not emulated.

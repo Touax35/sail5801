@@ -26,7 +26,7 @@
 - `TTA` sets Z when T is 00. Before, it did not change Z.
 - The three interrupt requests are served as in Chapter 2, section 2-3-2: IR0 (non-maskable, FFFC), then IR1 (timer, FFFA), then IR2 (maskable, FFF8). IE gates IR1 and IR2 only. The entry clears the flip-flop of the request that it serves. Before, only IR1 was served and it stayed set.
 - `cpu_init` clears IR0 to IR2 and IE, as the RESET pin does.
-- The timer counts. TM steps once every 64 CPU cycles with the polynomial rule of Chapter 2, section 2-3-1 (bit 0 XOR bit 4 into bit 8, shift right), and reaching 1FF sets IR1. 000 does not count. Before, TM only held what `AM0`/`AM1` wrote, so the timer interrupt never came. The PC-1500 ROM needs it: it waits with `AM0`, `SIE`, `HLT` at E2A2.
+- The timer counts. TM steps once every 64 CPU cycles with the polynomial rule of Chapter 2, section 2-3-1. The rule is bit 0 XOR bit 4 into bit 8, then shift right. Reaching 1FF sets IR1. 000 does not count. Before, TM only held what `AM0`/`AM1` wrote, so the timer interrupt never came. The PC-1500 ROM needs it: it waits with `AM0`, `SIE`, `HLT` at E2A2.
 - `HLT` stops the CPU until an interrupt is acknowledged (IR0, or IR1 and IR2 when IE is set). The interrupt pushes the address after `HLT`. While stopped, a step fetches nothing and counts 1 cycle. A masked request does not release the CPU. `cpu_init` and the RESET pin clear the stop state. Before, `HLT` ran as `NOP`. The state is model register E (`HALT`), and the test runner can set and check it.
 
 ### PC-1500 emulator
@@ -37,7 +37,7 @@
 - Ctrl+F12 is the ALL RESET switch. The CPU resets as the RESET pin does (IE, IR0 to IR2, PU and PV reset, P loaded from FFFE and FFFF). The CPU keeps the other registers. All the LH5810 registers go to 0. The memory is kept.
 - Optional CE-155 8 KB RAM module: `--ce155`, or `make run CE155=1`. The PC-1500 decode then also maps RAM at 3800H-3FFFH and 4800H-5FFFH (S1 to S3). Off by default.
 - Extended RAM, a development option that is not a real module: `--xram`, or `make run XRAM=1`. RAM in the open-bus ME0 areas 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH. Off by default.
-- `--load ADDR,FILE`, or `make run LOAD=ADDR,FILE`: writes FILE into memory before the first instruction. The new host hook `host_mem_ready_c` is called by `main` right after `mem_init`, so the contents are not overwritten, and the ROM's cold start and ALL RESET keep them. Sail's `-b` loads before `mem_init` and is only good for the ROM.
+- `--load ADDR,FILE`, or `make run LOAD=ADDR,FILE`: writes FILE into memory before the first instruction. The new host hook `host_mem_ready_c` is called by `main` right after `mem_init`, so `mem_init` does not overwrite the contents. The ROM's cold start and ALL RESET keep them. Sail's `-b` loads before `mem_init`, so use it only for the ROM.
 - LH5810: MSK, IF and DDB registers. A rising edge of PB7 in input mode sets IF1. The INT output (IF AND MSK) drives the MI input of the CPU.
 - The window shows the whole calculator, laid out after photos of a real PC-1500. Before, it showed red dots and one line of debug text on black.
   - The LCD has the photos' colours, dot pitch and annunciator places. The dots sit on whole screen pixels, so all dots and gaps are equal at any size. The matrix shows 7 rows, as the glass has. Row 8 of the display memory is not drawn.
@@ -54,7 +54,11 @@
 - The runtime switch `lh5801_flat_mem()` is no longer read: the bus is chosen at build time. `lh5801_set_flat_mem` stays, with no effect, for its callers.
 - `lh5801_model_init` writes the PC-1500 start image of ME0 itself (it called the Sail `mem_init`, which is now in the PC-1500 part).
 - `model.mk` gives the top file and the `--c-preserve` list of the flat-bus model, for this Makefile and for uCsim's `Makefile.in`.
-- No change of behaviour: 3 million PC-1500 ROM instructions end in the same registers, cycle count and memory on both buses, `make test` and the ISA tables pass, lhconf's `sail.txt` and `sail-ce158.txt` streams are byte-identical, and the uCsim smoke regression passes.
+- No change of behaviour:
+  - 3 million PC-1500 ROM instructions end in the same registers, cycle count and memory on both buses.
+  - `make test` and the ISA tables pass.
+  - lhconf's `sail.txt` and `sail-ce158.txt` streams are byte-identical.
+  - The uCsim smoke regression passes.
 
 ### uCsim interface
 
