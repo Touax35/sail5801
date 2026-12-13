@@ -1,4 +1,4 @@
-// (ComPare Acc)
+// CPA (ComPare Acc)
 // The contents of the accumulator are compared with register or external memory, and its result is represented by flags C, V, H and Z
 // Format
 //   CPA RL

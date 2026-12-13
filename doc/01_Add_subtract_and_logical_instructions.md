@@ -13,7 +13,7 @@
 //   A + [operand] + C → A
 
 
-// (ADd Immediate)
+// ADI (ADd Immediate)
 // To either the accumulator or the external memory is added the immediate data. In the case of ADI to the accumulator, carry is included in the operation.
 // C, H, Z and V may change.
 // Format
