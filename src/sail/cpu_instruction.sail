@@ -545,27 +545,27 @@ function clause asm(CIN()) = {
 *and | #(v)  | FD 39
  AND | #(ab) | FD A9 a b
 */
-union clause ast = AND_OR_XOR : (ME_e, op_e, mode_e, bits(2))
-function clause decode 0b00 @ reg : bits(2) @ 0b1001 = Some(AND_OR_XOR(ME0, AND, INDIRECT, reg))
-function clause decode 0b1010 @ 0b1001 = Some(AND_OR_XOR(ME0, AND, ABSOLUTE, 0b00))
-function clause decode_FD 0b00 @ reg : bits(2) @ 0b1001 = Some(AND_OR_XOR(ME1, AND, INDIRECT, reg))
-function clause decode_FD 0b1010 @ 0b1001 = Some(AND_OR_XOR(ME1, AND, ABSOLUTE, 0b00))
-function clause decode 0b1011 @ 0b1001 = Some(AND_OR_XOR(ME0, AND, IMMEDIATE, 0b00))
+union clause ast = AND_ORA_EOR : (ME_e, op_e, mode_e, bits(2))
+function clause decode 0b00 @ reg : bits(2) @ 0b1001 = Some(AND_ORA_EOR(ME0, AND, INDIRECT, reg))
+function clause decode 0b1010 @ 0b1001 = Some(AND_ORA_EOR(ME0, AND, ABSOLUTE, 0b00))
+function clause decode_FD 0b00 @ reg : bits(2) @ 0b1001 = Some(AND_ORA_EOR(ME1, AND, INDIRECT, reg))
+function clause decode_FD 0b1010 @ 0b1001 = Some(AND_ORA_EOR(ME1, AND, ABSOLUTE, 0b00))
+function clause decode 0b1011 @ 0b1001 = Some(AND_ORA_EOR(ME0, AND, IMMEDIATE, 0b00))
 
-function clause decode 0b00 @ reg : bits(2) @ 0b1011 = Some(AND_OR_XOR(ME0, ORA, INDIRECT, reg))
-function clause decode 0b1010 @ 0b1011 = Some(AND_OR_XOR(ME0, ORA, ABSOLUTE, 0b00))
-function clause decode_FD 0b00 @ reg : bits(2) @ 0b1011 = Some(AND_OR_XOR(ME1, ORA, INDIRECT, reg))
-function clause decode_FD 0b1010 @ 0b1011 = Some(AND_OR_XOR(ME1, ORA, ABSOLUTE, 0b00))
-function clause decode 0b1011 @ 0b1011 = Some(AND_OR_XOR(ME0, ORA, IMMEDIATE, 0b00))
+function clause decode 0b00 @ reg : bits(2) @ 0b1011 = Some(AND_ORA_EOR(ME0, ORA, INDIRECT, reg))
+function clause decode 0b1010 @ 0b1011 = Some(AND_ORA_EOR(ME0, ORA, ABSOLUTE, 0b00))
+function clause decode_FD 0b00 @ reg : bits(2) @ 0b1011 = Some(AND_ORA_EOR(ME1, ORA, INDIRECT, reg))
+function clause decode_FD 0b1010 @ 0b1011 = Some(AND_ORA_EOR(ME1, ORA, ABSOLUTE, 0b00))
+function clause decode 0b1011 @ 0b1011 = Some(AND_ORA_EOR(ME0, ORA, IMMEDIATE, 0b00))
 
-function clause decode 0b00 @ reg : bits(2) @ 0b1101 = Some(AND_OR_XOR(ME0, EOR, INDIRECT, reg))
-function clause decode 0b1010 @ 0b1101 = Some(AND_OR_XOR(ME0, EOR, ABSOLUTE, 0b00))
-function clause decode_FD 0b00 @ reg : bits(2) @ 0b1101 = Some(AND_OR_XOR(ME1, EOR, INDIRECT, reg))
-function clause decode_FD 0b1010 @ 0b1101 = Some(AND_OR_XOR(ME1, EOR, ABSOLUTE, 0b00))
-function clause decode 0b1011 @ 0b1101 = Some(AND_OR_XOR(ME0, EOR, IMMEDIATE, 0b00))
-function clause execute(AND_OR_XOR(me, and_or_xor, mode, reg)) = {
+function clause decode 0b00 @ reg : bits(2) @ 0b1101 = Some(AND_ORA_EOR(ME0, EOR, INDIRECT, reg))
+function clause decode 0b1010 @ 0b1101 = Some(AND_ORA_EOR(ME0, EOR, ABSOLUTE, 0b00))
+function clause decode_FD 0b00 @ reg : bits(2) @ 0b1101 = Some(AND_ORA_EOR(ME1, EOR, INDIRECT, reg))
+function clause decode_FD 0b1010 @ 0b1101 = Some(AND_ORA_EOR(ME1, EOR, ABSOLUTE, 0b00))
+function clause decode 0b1011 @ 0b1101 = Some(AND_ORA_EOR(ME0, EOR, IMMEDIATE, 0b00))
+function clause execute(AND_ORA_EOR(me, and_ora_eor, mode, reg)) = {
     let ope : bits(8) = operand_read(me, mode, reg);
-    match and_or_xor {
+    match and_ora_eor {
         AND => {cpu.A = and_vec(cpu.A, ope); },
         ORA => {cpu.A = or_vec(cpu.A, ope); },
         EOR => {cpu.A = xor_vec(cpu.A, ope); },
@@ -574,17 +574,17 @@ function clause execute(AND_OR_XOR(me, and_or_xor, mode, reg)) = {
     cpu.PC = cpu.PC + 1;
     return 6 + ME_count_m(me) + mode_count_m(mode);
 }
-function clause asm(AND_OR_XOR(me, and_or_xor, mode, reg)) = {
+function clause asm(AND_ORA_EOR(me, and_ora_eor, mode, reg)) = {
     match mode {
         IMMEDIATE => {
             if log_use_new_mnemonic then {
-                match and_or_xor {
+                match and_ora_eor {
                     AND => asm_mnemonic("and"),
                     ORA => asm_mnemonic("ora"),
-                    EOR => asm_mnemonic("xor"),
+                    EOR => asm_mnemonic("eor"),
                 };
             } else {
-                match and_or_xor {
+                match and_ora_eor {
                     AND => { asm_mnemonic("ANI"); asm_register_aux(Areg); },
                     ORA => { asm_mnemonic("ORI"); asm_register_aux(Areg); },
                     EOR => { asm_mnemonic("EAI"); }, // no reference to A register
@@ -593,10 +593,10 @@ function clause asm(AND_OR_XOR(me, and_or_xor, mode, reg)) = {
             asm_immediate(1);
         },
         INDIRECT => {
-            asm_mnemonic(op_s(and_or_xor)); asm_me(me); asm_indirect(reg_m(reg));
+            asm_mnemonic(op_s(and_ora_eor)); asm_me(me); asm_indirect(reg_m(reg));
         },
         ABSOLUTE => {
-            asm_mnemonic(op_s(and_or_xor)); asm_me(me); asm_absolute(1);
+            asm_mnemonic(op_s(and_ora_eor)); asm_me(me); asm_absolute(1);
         },
     };
 }
@@ -623,11 +623,11 @@ function clause decode 0b01 @ reg : bits(2) @ 0b1011 = Some(ANI_ORI_EAI(ME0, ORI
 function clause decode 0b1110 @ 0b1011 = Some(ANI_ORI_EAI(ME0, ORI, ABSOLUTE, 0b00))
 function clause decode_FD 0b01 @ reg : bits(2) @ 0b1011 = Some(ANI_ORI_EAI(ME1, ORI, INDIRECT, reg))
 function clause decode_FD 0b1110 @ 0b1011 = Some(ANI_ORI_EAI(ME1, ORI, ABSOLUTE, 0b00))
-function clause execute(ANI_ORI_EAI(me, and_or_xor, mode, reg)) = {
+function clause execute(ANI_ORI_EAI(me, and_ora_eor, mode, reg)) = {
     let ope : bits(8) = operand_read(me, mode, reg);
     let i : bits(8) = operand_read(ME0, IMMEDIATE, 0b01);
     var res : bits(8) = 0x00;
-    match and_or_xor {
+    match and_ora_eor {
         ANI => {res = and_vec(ope, i); },
         ORI => {res = or_vec(ope, i); },
         EAI => {res = xor_vec(ope, i); },
@@ -637,13 +637,13 @@ function clause execute(ANI_ORI_EAI(me, and_or_xor, mode, reg)) = {
     cpu.PC = cpu.PC + 1;
     return 12 + ME_count_m(me) + mode_count_m(mode);
 }
-function clause asm(ANI_ORI_EAI(me, and_or_xor, mode, reg)) = {
+function clause asm(ANI_ORI_EAI(me, and_ora_eor, mode, reg)) = {
     match mode {
         INDIRECT => {
-            asm_mnemonic(op_s(and_or_xor)); asm_me(me); asm_indirect(reg_m(reg)); asm_immediate(1);
+            asm_mnemonic(op_s(and_ora_eor)); asm_me(me); asm_indirect(reg_m(reg)); asm_immediate(1);
         },
         ABSOLUTE => {
-            asm_mnemonic(op_s(and_or_xor)); asm_me(me); asm_absolute(1); asm_immediate(3);
+            asm_mnemonic(op_s(and_ora_eor)); asm_me(me); asm_absolute(1); asm_immediate(3);
         },
     };
 }

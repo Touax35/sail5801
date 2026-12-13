@@ -20,7 +20,7 @@ lda,i,B5 i     <=> LDI,A i
 lds,ab,AA a b  <=> LDI,S ab
 ora,i,BB i     <=> ORI,A i
 sbc,i,B1 i     <=> SBI,A i
-xor,i,BD i     <=> EAI,i
+eor,i,BD i     <=> EAI,i
 ```
 
 The committed tables use the manual's names: `EAI` for BD, and `EOR` for the exclusive OR on memory.
