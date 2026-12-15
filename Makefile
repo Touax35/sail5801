@@ -106,7 +106,7 @@ endif
 # Targets
 #==============
 
-.PHONY: all build run list test test-config isa isa-check clean distclean help
+.PHONY: all build run list test test-config isa isa-check regress clean distclean help
 
 all: build
 
@@ -152,6 +152,13 @@ isa-check: build/isa/lh5801.csv
 		echo "PASS   ISA/$$f.csv"; \
 	done
 
+# SDCC smoke regression on uCsim (../ucsim5801) with the SDCC tree in
+# ../../CCLH5801. Not part of "make test": it needs both projects built.
+# Report in build/regression-report/. REGRESS_ARGS replaces --smoke.
+REGRESS_ARGS ?= --smoke
+regress:
+	test/lh5801-regress.py $(REGRESS_ARGS)
+
 # Writes the tables of the decoder to ISA/. Read the diff before a commit.
 isa: build/isa/lh5801.csv
 	cp $(foreach f,$(ISA_TABLES),build/isa/$(f).csv) ISA/
@@ -167,6 +174,7 @@ help:
 	@echo "  test-config  Run the tests of the given options only"
 	@echo "  isa-check    Compare the decoder with ISA/*.csv"
 	@echo "  isa          Write the tables of the decoder to ISA/"
+	@echo "  regress      SDCC smoke regression on ../ucsim5801 (needs ../../CCLH5801)"
 	@echo "  clean        Remove build/"
 	@echo "  distclean    Remove everything that git ignores, except *.json (traces): the tree is then the repository"
 	@echo ""
@@ -182,7 +190,7 @@ help:
 	@echo "  TURBO=1                     Do not hold the CPU to its 1.3 MHz clock"
 	@echo "  LOAD=ADDR,FILE ...          Fill memory with FILE at ADDR before the start"
 	@echo ""
-	@echo "Other variables: ROM_FILE, CC, CFLAGS, TEST_ARGS"
+	@echo "Other variables: ROM_FILE, CC, CFLAGS, TEST_ARGS, REGRESS_ARGS"
 	@echo "The build directory of the current options is $(B)"
 
 #==============

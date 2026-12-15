@@ -4,8 +4,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 */
 
-// The LH5801 on a flat bus: the model that uCsim, the test runner and
-// lhconf step through src/ucsim/lh5801_model.c. No PC-1500 hardware.
+// The LH5801 on a flat bus: the model that uCsim and the test runner
+// step through src/ucsim/lh5801_model.c. No PC-1500 hardware.
 
 default Order dec
 $include <prelude.sail>

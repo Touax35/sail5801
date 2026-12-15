@@ -37,6 +37,7 @@ The exit status of the runner is 0 when all tests pass, 1 when a test fails, and
 | `cases-strict/*.lht` | Opcodes that are instructions only with `V_REGISTER=1`. In the strict model they must be illegal. |
 | `cases-v/*.lht` | The instructions that `V_REGISTER=1` adds. Only for `V_REGISTER=1`. |
 | `selftest/must_fail.lht` | Cases that the runner must reject. |
+| `lh5801-regress.py` | The SDCC regression on uCsim (`make regress`). Not part of `make test`. See below. |
 | `TESTPLAN.md` | What the tests cover and what they do not cover. |
 
 The runner links the same files as uCsim: the generated model, `src/ucsim/lh5801_model.c`, `src/ucsim/rts_stub.c` and `src/c/cpu_mem.c`. The build output of each combination of options goes to `build/<options>/`.
@@ -114,6 +115,16 @@ If the model is wrong, write the correct expectation and add an `xfail` line wit
 | `cases-v/v_register.lht` | The V register instructions |
 | `cases-v/me1_sin_lin.lht` | `SIN`, `SDE`, `LIN` and `LDE` on ME1 (`FD 41` to `FD 77`) |
 | `cases-v/vej_interrupt_vectors.lht` | `VEJ` F8, FA, FC and FE |
+
+## SDCC regression on uCsim
+
+`make regress` runs `test/lh5801-regress.py --smoke`: 8 cases of SDCC's regression suite, compiled for the LH5801 and run on uCsim's `ucsim_lh5801`. It needs:
+
+- `../ucsim5801`, built in `../ucsim5801/build` (the simulator; `--ucsim PATH` for another one);
+- the SDCC tree with the LH5801 port, built, in `../../CCLH5801` (`LH5801_SDCC_ROOT` for another place);
+- Python 3 and GNU make 4 (`gmake`).
+
+`make regress REGRESS_ARGS="--all"` runs the whole suite. `test/lh5801-regress.py --help` lists the options. The report (`lh5801.md`, `lh5801.csv`) is in `build/regression-report/`.
 
 ## Limits
 

@@ -4,9 +4,9 @@
 # Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #
 
-# The flat-bus LH5801 model that src/ucsim/lh5801_model.c steps: uCsim, the
-# test runner and lhconf. This Makefile and uCsim's Makefile.in include this
-# file, so both build the same model.
+# The flat-bus LH5801 model that src/ucsim/lh5801_model.c steps: uCsim
+# (../ucsim5801) and the test runner. This Makefile and uCsim's Makefile.in
+# include this file, so both build the same model.
 #
 # LH5801_SAIL_TOP       top file, relative to this directory
 # LH5801_SAIL_PRESERVE  functions that lh5801_model.c calls. Nothing in the

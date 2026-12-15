@@ -116,19 +116,19 @@ Expected gain. Decode is about 42% of the time, so about ×1.6: from about 620,0
 
 ## uCsim
 
-uCsim does not use this Makefile's `SAIL_FLAGS`. It runs Sail itself in `git-mirror/sim/ucsim/src/sims/lh5801.src/Makefile.in`, and that rule now has `-O` too. uCsim builds the flat-bus model (`model.mk`), which has no address decoder. These figures were measured on a uCsim built with the V register (`LH5801_V_REGISTER=1`). Since 2026-11-20 the default build is the strict CPU.
+uCsim does not use this Makefile's `SAIL_FLAGS`. It runs Sail itself in `../ucsim5801/src/sims/lh5801.src/Makefile.in`, and that rule now has `-O` too. uCsim builds the flat-bus model (`model.mk`), which has no address decoder. These figures were measured on a uCsim built with the V register (`LH5801_V_REGISTER=1`). Since 2026-11-20 the default build is the strict CPU.
 
 | | Without `-O` | With `-O` |
 |---|---|---|
 | Model alone, headless (instructions/s) | 133,000 | 836,000 (×6.3) |
 | `forth/cam5801-12` `make quick` on uCsim | 31.3 s | 6.4 s (×4.9) |
 
-`lh5801-regress.py --smoke` passes (8/8), and so does `make quick`: smoke, sanity, pc1500, autoload.
+`test/lh5801-regress.py --smoke` passes (8/8), and so does `make quick`: smoke, sanity, pc1500, autoload.
 
-After a change to the Sail model, follow CONTEXT.md:
-1. Rebuild uCsim (`make -C git-mirror/build/sim/ucsim`).
-2. Copy `sim/ucsim/src/sims/lh5801.src/ucsim_lh5801` to `git-mirror/build/bin/`.
-3. Run `--smoke`.
+After a change to the Sail model:
+1. Rebuild uCsim (`make -C ../ucsim5801/build/src/sims/lh5801.src`).
+2. Run its tests (`gmake -C ../ucsim5801/build/src/sims/lh5801.src/test`).
+3. Run `make regress` (`test/lh5801-regress.py --smoke`).
 
 ## Benchmark
 

@@ -21,7 +21,7 @@ typedef uint64_t (*lh5801_in_fn)(uint64_t pa);
 void lh5801_set_mem_hooks(lh5801_mem_read_fn rd, lh5801_mem_write_fn wr);
 void lh5801_set_display_hook(lh5801_display_fn fn);
 void lh5801_set_in_hook(lh5801_in_fn fn);
-/* No effect, kept for the hosts that call it (uCsim, lhconf, the test
+/* No effect, kept for the hosts that call it (uCsim, the test
    runner). The bus is chosen when the model is built: src/sail/lh5801.sail
    is the flat bus (every ME0/ME1 access hits the mem hooks), and
    src/sail/pc1500.sail the PC-1500 address decoder. */

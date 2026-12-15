@@ -39,6 +39,7 @@ make list V_REGISTER=1     # instruction table with the V register
 make run                   # build and run the PC-1500 emulator (strict CPU)
 make run V_REGISTER=1      # the same with the V register
 make run CE155=1 LOAD=0x3800,prog.bin   # with a CE-155 module, prog.bin at 3800H
+make regress               # SDCC smoke regression on ../ucsim5801
 make help
 ```
 
@@ -68,7 +69,7 @@ make help
 
 ## uCsim interface
 
-`ucsim_lh5801` (in `git-mirror/sim/ucsim/src/sims/lh5801.src`) builds the flat-bus model from this directory (`SAIL_MODEL_DIR`, top file and options from `model.mk`). It links the generated `cpu_sail.c`, `src/ucsim/lh5801_model.c`, `src/ucsim/rts_stub.c` and `src/c/cpu_mem.c`, as the strict CPU by default. `LH5801_V_REGISTER=1` in its `Makefile.in` builds it with `V_REGISTER`.
+`ucsim_lh5801` (in `../ucsim5801/src/sims/lh5801.src`) builds the flat-bus model from this directory (`SAIL_MODEL_DIR`, top file and options from `model.mk`). It links the generated `cpu_sail.c`, `src/ucsim/lh5801_model.c`, `src/ucsim/rts_stub.c` and `src/c/cpu_mem.c`, as the strict CPU by default. `LH5801_V_REGISTER=1` in its `Makefile.in` builds it with `V_REGISTER`.
 
 | Function | File | Use in uCsim |
 |---|---|---|
@@ -86,11 +87,11 @@ make help
 
 After a change to these files or to the Sail model, do these steps:
 
-1. Rebuild uCsim: run `make` in `git-mirror/build/sim/ucsim/src/sims/lh5801.src`.
-2. Copy its `ucsim_lh5801` to `git-mirror/build/bin/`. The regression runs this binary.
-3. Run `./lh5801-regress.py --smoke` from the parent directory.
+1. Rebuild uCsim: run `make -C ../ucsim5801/build/src/sims/lh5801.src`. The first time, configure it with `../configure` in `../ucsim5801/build`.
+2. Run its tests: `gmake -C ../ucsim5801/build/src/sims/lh5801.src/test`. They need GNU make 4 (macOS's `make` 3.81 rejects `-Otarget`). A test that fails prints its difference from `baseline/`.
+3. Run the SDCC smoke regression on it: `make regress` (`test/lh5801-regress.py --smoke`). The report is in `build/regression-report/`. It takes the compiler and the test cases from the SDCC tree in `../../CCLH5801` (`LH5801_SDCC_ROOT` to change it) and the simulator from `ucsim5801` (`--ucsim PATH` to change it).
 
-`make test` does not build uCsim.
+`make test` does not build uCsim, and does not run `make regress`.
 
 ## PC-1500 emulator
 

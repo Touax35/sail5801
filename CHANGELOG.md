@@ -49,7 +49,7 @@
 
 ### CPU and PC-1500 split
 
-- The Sail sources are in three parts: the LH5801 (`cpu_*.sail`), the flat bus (`bus_flat.sail`) and the PC-1500 (`pc1500_*.sail`: address decoder, LH5810, display, ALL RESET, run loop, `main`). A top file picks the bus: `lh5801.sail` (uCsim, the tests, lhconf), `pc1500.sail` (the emulator), `list.sail` (the instruction table). `cpu.sail` and `cpu_bus.sail` are gone.
+- The Sail sources are in three parts: the LH5801 (`cpu_*.sail`), the flat bus (`bus_flat.sail`) and the PC-1500 (`pc1500_*.sail`: address decoder, LH5810, display, ALL RESET, run loop, `main`). A top file picks the bus: `lh5801.sail` (uCsim, the tests), `pc1500.sail` (the emulator), `list.sail` (the instruction table). `cpu.sail` and `cpu_bus.sail` are gone.
 - The board defines `bus_data`, `bus_store` and `in_port_select`. The CPU adds the log entries (`bus_read`, `bus_write`). The RESET pin is `cpu_reset_pin`. ALL RESET is `pc1500_all_reset` (RESET pin, then the LH5810).
 - The runtime switch `lh5801_flat_mem()` is no longer read: the bus is chosen at build time. `lh5801_set_flat_mem` stays, with no effect, for its callers.
 - `lh5801_model_init` writes the PC-1500 start image of ME0 itself (it called the Sail `mem_init`, which is now in the PC-1500 part).
