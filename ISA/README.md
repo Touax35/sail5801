@@ -14,7 +14,7 @@ Each file is the instruction table that the decoder gives for one value of `V_RE
 
 ## New mnemonics
 
-`NEW_MNEMONICS=1` changes only the disassembly. Its tables are not committed; `make list NEW_MNEMONICS=1` prints them. The new mnemonics (the old ones stay valid):
+`NEW_MNEMONICS=1` changes only the disassembly. Its tables are not committed. `make list NEW_MNEMONICS=1` prints them. The new mnemonics (the old ones stay valid):
 
 ```
 adc,i,B3 i     <=> ADI,A i

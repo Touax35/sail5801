@@ -40,11 +40,11 @@
 - `--load ADDR,FILE`, or `make run LOAD=ADDR,FILE`: writes FILE into memory before the first instruction. The new host hook `host_mem_ready_c` is called by `main` right after `mem_init`, so `mem_init` does not overwrite the contents. The ROM's cold start and ALL RESET keep them. Sail's `-b` loads before `mem_init`, so use it only for the ROM.
 - LH5810: MSK, IF and DDB registers. A rising edge of PB7 in input mode sets IF1. The INT output (IF AND MSK) drives the MI input of the CPU.
 - The window shows the whole calculator, laid out after photos of a real PC-1500. Before, it showed red dots and one line of debug text on black.
-  - The LCD has the photos' colours, dot pitch and annunciator places. The dots sit on whole screen pixels, so all dots and gaps are equal at any size. The matrix shows 7 rows, as the glass has. Row 8 of the display memory is not drawn.
+  - The LCD has the photos' colors, dot pitch and annunciator places. The dots sit on whole screen pixels, so all dots and gaps are equal at any size. The matrix shows 7 rows, as the glass has. Row 8 of the display memory is not drawn.
   - Under it, a simplified keyboard: rounded keys at their places, their shifted legends, and their host keys in blue badges. Held keys and ON are drawn pressed.
   - A click on a key presses it until the mouse button is released.
   - The window opens at 1400 x 616, can be resized and keeps its shape.
-  - Text is TrueType from the system's fonts, rasterised at the window's resolution (`src/c/pc1500_font.c`, with the vendored `src/c/stb_truetype.h`, public domain or MIT). Without a font the window uses SDL's debug font.
+  - Text is TrueType from the system's fonts, rasterized at the window's resolution (`src/c/pc1500_font.c`, with the vendored `src/c/stb_truetype.h`, public domain or MIT). Without a font the window uses SDL's debug font.
   - The drawing moved from `cpu_main.c` to `src/c/pc1500_view.c`.
 
 ### CPU and PC-1500 split
@@ -54,7 +54,7 @@
 - The runtime switch `lh5801_flat_mem()` is no longer read: the bus is chosen at build time. `lh5801_set_flat_mem` stays, with no effect, for its callers.
 - `lh5801_model_init` writes the PC-1500 start image of ME0 itself (it called the Sail `mem_init`, which is now in the PC-1500 part).
 - `model.mk` gives the top file and the `--c-preserve` list of the flat-bus model, for this Makefile and for uCsim's `Makefile.in`.
-- No change of behaviour:
+- No change of behavior:
   - 3 million PC-1500 ROM instructions end in the same registers, cycle count and memory on both buses.
   - `make test` and the ISA tables pass.
   - lhconf's `sail.txt` and `sail-ce158.txt` streams are byte-identical.

@@ -25,7 +25,7 @@ This file gives what the tests cover and what they do not cover. `test/README.md
 
 | Subject | Reason |
 |---|---|
-| Cycle counts | The timing table of the manual is not in `doc/`. Only `load.lht`, `stack.lht` and `branch.lht` have cycle counts, and those counts are not verified against the manual. |
+| Cycle counts | The timing table of the manual is not in `doc/`. Only `load.lht`, `stack.lht` and `branch.lht` have cycle counts, and nobody compared those counts with the manual. |
 | H and V after `ROL`, `ROR`, `SHL`, `SHR` | `doc/05` gives no rule. The cases use data for which the model gives H=0 and V=0. |
 | Flags after `ADR` | `doc/01` says "may change" and "not impacted" (contradictory). The model keeps the flags. |
 | The low digit of A after `DRL` | The text in `doc/05` is not clear. |
@@ -38,7 +38,7 @@ This file gives what the tests cover and what they do not cover. `test/README.md
 | Timer phase after `AM0`/`AM1` | The manual does not say whether loading TM restarts the φF divider. The model keeps the divider running. |
 | Interrupts | `interrupt.lht` follows Chapter 2, section 2-3-2, which is not yet in `doc/`. Not tested: a request that arrives during a program, and MI from the LH5810. |
 | PC-1500 address decoder, LH5810 | The runner uses a flat memory. |
-| PC-1500 emulator (keyboard, mouse, ON/BREAK, ALL RESET, window drawing) | Needs the ROM and a window. Checked by hand only. |
+| PC-1500 emulator (keyboard, mouse, ON/BREAK, ALL RESET, window drawing) | Needs the ROM and a window. Tested by hand only. |
 | Trace comparison with PockEmul (`LOG_LEVEL_ALL=1`) | Needs a reference trace and a ROM. |
 
 To close the first lines of this table, add the missing parts of the manual to `doc/`: the status flag rules, the timing table, the figures of the shift instructions, and the interrupt description.

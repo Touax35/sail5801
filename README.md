@@ -65,7 +65,7 @@ make help
 - The timer TM steps once every 64 CPU cycles and sets IR1 when it reaches 1FF, as in Chapter 2, section 2-3-1. Here φF = crystal / 128, and CPU clock = crystal / 2. The model does not count the cycles of the interrupt entry, because the manual gives none. The three interrupt requests are served as in section 2-3-2.
 - The manual calls this instruction `EOR` (exclusive OR). The disassembler uses the manual name.
 
-`test/TESTPLAN.md` lists what the tests do not verify.
+`test/TESTPLAN.md` lists what the tests do not cover.
 
 ## uCsim interface
 
@@ -89,7 +89,7 @@ After a change to these files or to the Sail model, do these steps:
 
 1. Rebuild uCsim: run `make -C ../ucsim5801/build/src/sims/lh5801.src`. The first time, configure it with `../configure` in `../ucsim5801/build`.
 2. Run its tests: `gmake -C ../ucsim5801/build/src/sims/lh5801.src/test`. They need GNU make 4 (macOS's `make` 3.81 rejects `-Otarget`). A test that fails prints its difference from `baseline/`.
-3. Run the SDCC smoke regression on it: `make regress` (`test/lh5801-regress.py --smoke`). The report is in `build/regression-report/`. It takes the compiler and the test cases from the SDCC tree in `../../CCLH5801` (`LH5801_SDCC_ROOT` to change it) and the simulator from `ucsim5801` (`--ucsim PATH` to change it).
+3. Run the SDCC smoke regression on it: `make regress` (`test/lh5801-regress.py --smoke`). The report is in `build/regression-report/`. It takes the compiler and the test cases from the SDCC tree in `../../CCLH5801`. It takes the simulator from `ucsim5801`. `LH5801_SDCC_ROOT` and `--ucsim PATH` change these places.
 
 `make test` does not build uCsim, and does not run `make regress`.
 
@@ -123,12 +123,12 @@ The emulator takes these options before the Sail options (`-b`, ...):
 | `--turbo` | `TURBO=1` | Run as fast as the host can. Without it, the CPU runs at its 1.3 MHz clock |
 | `--load ADDR,FILE` | `LOAD=ADDR,FILE ...` | Write FILE into memory (ME0) at ADDR before the first instruction. Up to 8 |
 
-Sail's own `-b ADDR,FILE` loads before the model's memory initialisation, which fills 0000H-7FFFH. So use `-b` only for the ROM. `--load` writes after that initialisation, so the contents are in RAM when the CPU starts. The ROM's cold start and ALL RESET leave them in place. For example, `forth/cam5801-12` (`make sail`) puts CamelForth at 3800H this way, and you start it from BASIC with `CALL &3800`.
+Sail's own `-b ADDR,FILE` loads before the model's memory initialization, which fills 0000H-7FFFH. So use `-b` only for the ROM. `--load` writes after that initialization, so the contents are in RAM when the CPU starts. The ROM's cold start and ALL RESET leave them in place. For example, `forth/cam5801-12` (`make sail`) puts CamelForth at 3800H this way, and you start it from BASIC with `CALL &3800`.
 
 ### Window
 
-- The display is at the top, the keyboard under it, laid out after photos of a real PC-1500. The look is simplified: flat colours, plain rounded keys, no maker's logo.
-- The LCD has the colours of the photos. Each annunciator (BUSY, SHIFT, カナ, SMALL, DE G RAD, RUN, PRO, RESERVE, DEF, I II III) is at its place on the glass. The dots sit on whole screen pixels, so all dots and gaps are equal at any window size.
+- The display is at the top, the keyboard under it, laid out after photos of a real PC-1500. The look is simplified: flat colors, plain rounded keys, no maker's logo.
+- The LCD has the colors of the photos. Each annunciator (BUSY, SHIFT, カナ, SMALL, DE G RAD, RUN, PRO, RESERVE, DEF, I II III) is at its place on the glass. The dots sit on whole screen pixels, so all dots and gaps are equal at any window size.
 - Each key shows its shifted legend above it and, in a blue badge, its host key when that is not the legend.
 - A click on a key presses it until the mouse button is released, as a finger on the real key. A key is drawn pressed while it is down, from the host keyboard or the mouse.
 - The window opens at 1400 x 616, can be resized and keeps its shape.
@@ -176,7 +176,7 @@ Keys outside the diagram: Ctrl+F12 is the ALL RESET switch.
 - Typed characters. Digits and `. - * / + = ( ) ! " # $ % & < > ? : , ; @ ^` come from the text of the host keyboard layout, so they follow AZERTY, QWERTZ and other layouts. A character that needs SHIFT on the PC-1500 is sent as SHIFT, then the key.
 - Host Shift is a modifier only. Tab is the PC-1500 SHIFT key.
 - Mouse. A click on a key of the picture holds it while the button is down.
-- Taps are queued. Each one stays down until the ROM has scanned its key column 24 times, then stays up for 24 scans.
+- Taps are queued. Each one stays down until the ROM scans its key column 24 times, then stays up for 24 scans.
 
 Tab then a key types its shifted legend. Some legends also have a host key that sends the pair:
 

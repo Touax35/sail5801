@@ -33,7 +33,7 @@ The standalone emulator (`make run`) holds 1.3 MHz. With `--turbo` it ran at abo
 1. The Sail C backend ran without `-O`. Every temporary bit vector or integer was a GMP `lbits`/`sail_int`, with a `malloc` and a `free` each time. The profile was mostly `malloc`, `free` and `__gmpz_*`. With `-O`, Sail keeps these temporaries in reused globals (`RECREATE`) and does the 16-bit arithmetic natively. The gain is ×9.5. *Fixed (step 1).*
 2. Decode is a linear chain of about 211 clauses: 133 `decode` and 78 `decode_FD` in `src/sail/cpu_instruction.sail`. Sail tries them in order for each instruction, and the invalid-opcode clauses come first. A hex-literal clause (`decode 0x30`) compiles to a native `==`. A binary or concatenation pattern (`0b0 @ 0b0 @ reg @ 0b0100`, `0b11111000`) compiles to a GMP `eq_bits`, even with `-O`. With `-O`, `decode` and `decode_FD` take about 42% of the time. *Step 3.*
 3. Address decoding is modelled gate by gate on every bus access. Each read and write goes through `chip_select`, then `TC40H139`/`TC40H138`, then `decode_region`. This was about 17% with `-O`. The instruction fetch also goes through the decoder, so that it sees the PV/PU banks. Together, this costs about 44% of the speed on the PC-1500. *Step 4.*
-4. `SDL_Delay(0)` after every instruction in `cpu_run` was a system call of about 0.7 µs. With `-O` an instruction takes about 1.6 µs, so the delay took about 40% of the time. There was also no real-time clock, so a faster model would have run the PC-1500 too fast. *Fixed (step 2).*
+4. `SDL_Delay(0)` after every instruction in `cpu_run` was a system call of about 0.7 µs. With `-O` an instruction takes about 1.6 µs, so the delay took about 40% of the time. There was also no real-time clock. If the model ran faster, the PC-1500 also ran too fast. *Fixed (step 2).*
 5. Minor costs: `execute` returns `int` (a GMP `sail_int`), `inst_read(int)` uses `get_slice_int`. *Step 5.* (The `lh5801_flat_mem()` compare on every access is gone: the bus is chosen by the top file.)
 
 Two Sail options do not help. With Sail 0.20.1, `--Ofixed-bits` and `--Ofixed-int` generate C that does not compile.
@@ -98,7 +98,7 @@ In `fetch_decode_execute`:
 ```
 
 - The tables fill themselves on the first instruction. So `main`, uCsim's `lh5801_model_init` and `lh5801_test` need no change, and the uCsim interface stays the same.
-- In the generated C, `unsigned(instr)` must be a native `int64_t` index (range 0 to 255). The lookup must be a plain array access with no `sail_int`. Check this.
+- In the generated C, `unsigned(instr)` must be a native `int64_t` index (range 0 to 255). Make sure that the lookup is a plain array access with no `sail_int`.
 - Sail can reject `vector_init(None())` as the initial value of a register. If so, fill each table from a `vector_init` inside `decode_init` instead.
 
 Expected gain. Decode is about 42% of the time, so about ×1.6: from about 620,000 to about 1,000,000 instructions/s headless.
@@ -112,7 +112,7 @@ Expected gain. Decode is about 42% of the time, so about ×1.6: from about 620,0
 ### 5. Micro-cleanups
 
 - `inst_read : bits(16) -> bits(8)`: the offset as bits, not `int`.
-- Return the cycles as `range(0, 255)` or `bits(8)` instead of `int`. This changes `lh5801_step` in `src/ucsim/lh5801_model.c`, so check the uCsim interface.
+- Return the cycles as `range(0, 255)` or `bits(8)` instead of `int`. This changes `lh5801_step` in `src/ucsim/lh5801_model.c`, so make sure that the uCsim interface still works.
 
 ## uCsim
 
@@ -176,4 +176,4 @@ int main(int argc, char **argv)
 
 To profile on macOS, run the benchmark with more instructions, then `sample <pid> 6`.
 
-To check the emulator's clock, run `make run` for a few seconds. It prints `time N` once per emulated second.
+To measure the emulator's clock, run `make run` for a few seconds. It prints `time N` once per emulated second.

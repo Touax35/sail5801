@@ -25,7 +25,11 @@ make isa-check                          # only the instruction tables
 3. The model with `V_REGISTER=1`: `cases/` and `cases-v/`.
 4. The instruction tables: the decoder must give `ISA/lh5801.csv` (strict) and `ISA/lh5801v.csv` (`V_REGISTER=1`).
 
-The exit status of the runner is 0 when all tests pass, 1 when a test fails, and 2 when a test file has a syntax error.
+The runner exits with one of these statuses:
+
+- 0 when all tests pass
+- 1 when a test fails
+- 2 when a test file has a syntax error
 
 ## Layout
 
@@ -85,9 +89,9 @@ The program counter follows the same rule, so each test must give the expected `
 
 Take the opcode from `ISA/lh5801.csv`. Take each expected value from the Sharp PC-1500 Technical Reference Manual (transcribed in `doc/`), not from the output of the model. A test that copies the output of the model cannot find a defect.
 
-If the manual does not give a value (for example H and V after a shift), select data for which the question does not occur, and write that in a comment. Do not put a cycle count in a case unless you have it from the timing table of the manual: that table is not in `doc/`.
+If the manual does not give a value (for example H and V after a shift), select data for which the question does not occur. Write that in a comment. Do not put a cycle count in a case unless you have it from the timing table of the manual: that table is not in `doc/`.
 
-A case for an extension goes in its own directory. It must say in a comment that the behaviour is not from the manual.
+A case for an extension goes in its own directory. It must say in a comment that the behavior is not from the manual.
 
 ### Known defects
 
@@ -120,9 +124,9 @@ If the model is wrong, write the correct expectation and add an `xfail` line wit
 
 `make regress` runs `test/lh5801-regress.py --smoke`: 8 cases of SDCC's regression suite, compiled for the LH5801 and run on uCsim's `ucsim_lh5801`. It needs:
 
-- `../ucsim5801`, built in `../ucsim5801/build` (the simulator; `--ucsim PATH` for another one);
-- the SDCC tree with the LH5801 port, built, in `../../CCLH5801` (`LH5801_SDCC_ROOT` for another place);
-- Python 3 and GNU make 4 (`gmake`).
+- `../ucsim5801`, built in `../ucsim5801/build` (the simulator, or `--ucsim PATH` for another one)
+- The SDCC tree with the LH5801 port, built, in `../../CCLH5801` (`LH5801_SDCC_ROOT` for another place)
+- Python 3 and GNU make 4 (`gmake`)
 
 `make regress REGRESS_ARGS="--all"` runs the whole suite. `test/lh5801-regress.py --help` lists the options. The report (`lh5801.md`, `lh5801.csv`) is in `build/regression-report/`.
 
