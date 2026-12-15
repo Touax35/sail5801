@@ -17,6 +17,7 @@ Each extension is off by default. Turn it on with a `make` variable:
 | `NEW_MNEMONICS=1` | Changes the disassembly only: the immediate instructions on A get short mnemonics (`ADI A,i` becomes `adc i`). |
 
 `LOG_LEVEL_ALL=1` is not an extension of the CPU. It makes the emulator compare each instruction with a PockEmul trace in `pockemul.json`.
+Without this option, the trace code is not compiled, and the emulator does not open `pockemul.json`.
 
 The options are Sail preprocessor symbols with the same names (`sail -D V_REGISTER`). `src/sail/cpu_config.sail` describes them. Do not put a `$define` of an option in a source file.
 

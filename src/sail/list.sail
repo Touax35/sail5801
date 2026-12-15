@@ -92,10 +92,8 @@ function cpu_run() = {
 
 function main() = {
 
-    open_json_file("pockemul.json");
     cpu_init();
     cpu.PC = bus_read(ME0, 0xFFFE) @ bus_read(ME0, 0xFFFF);
     cpu_run();
     print("Info: (main.sail) lh5801 quitting\n");
-    close_json_file();
 }

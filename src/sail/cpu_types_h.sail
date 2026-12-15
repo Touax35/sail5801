@@ -130,7 +130,10 @@ mapping op_s : op_e <-> string = {
 }
 
 register cpu : cpu_state
+$ifdef LOG_LEVEL_ALL
+// The registers of the PockEmul trace for the current instruction.
 register expected : cpu_state
+$endif
 
 val cpu_init : unit -> unit
 // H

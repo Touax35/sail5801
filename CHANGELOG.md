@@ -12,6 +12,7 @@
   - `VEJ` F8, FA, FC and FE. The separate option `VEJ_ON_INTERRUPT_VECTORS` is removed.
 - `ISA/` has two tables: `lh5801.csv` (strict) and `lh5801v.csv` (`V_REGISTER=1`). The `NEW_MNEMONICS` tables are no longer committed. `make list NEW_MNEMONICS=1` prints them.
 - Each combination of options is built in its own directory, `build/<options>/`.
+- The PockEmul trace is compiled only with `LOG_LEVEL_ALL=1`. This applies to the Sail and the C code. Before, the emulator always opened `pockemul.json`, and it printed a warning when the file was missing.
 
 ### Speed
 

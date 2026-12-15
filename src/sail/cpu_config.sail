@@ -33,22 +33,20 @@ let log_use_new_mnemonic : bool = false
 $endif
 
 // LOG_LEVEL_ALL (make LOG_LEVEL_ALL=1, emulator only)
-//   shows how to use an external file as reference and outputs a record for each instruction
-//   the key pressed are taken from the reference
-
-// "log_*" are use to output (on stdout) the json of the corresponding json object
-// "force_IN_from_reference" when true, read the IN port of the cpu from the content of the reference file
-//                           when false, IN port is read from the keyboard
+//   Compares the model with a PockEmul trace, pockemul.json, which has one
+//   JSON record of the registers for each instruction. The IN port and the
+//   interrupt requests come from the trace, not from the keyboard. Each
+//   instruction prints the state of the model as JSON, and the run stops
+//   soon after the first difference.
+//   Without the option, the trace code is not built (the C side in
+//   src/c/cpu_rts.c neither), and nothing opens pockemul.json.
+//
+// log_level_all is the same choice for the code inside a function body,
+// where Sail does not accept $ifdef. Its value is fixed at compile time.
 $ifdef LOG_LEVEL_ALL
-    let log_reference : bool = true
-    let log_machine_state : bool = true
-    let force_IN_from_reference : bool = true
+let log_level_all : bool = true
 $else
-    // emulator mode, a little faster
-    // no refrence are read, no log are produced, key pressed are taken from the keyboard
-    let log_reference : bool = false
-    let log_machine_state : bool = false
-    let force_IN_from_reference : bool = false
+let log_level_all : bool = false
 $endif
 
 // "asm_use_litteral" immediate 16bits values are replaced by "a" "b", immediate 8bits by "i"

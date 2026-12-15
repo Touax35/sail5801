@@ -7,7 +7,6 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #include "sail.h"
 #include "rts.h"
 #include "cpu_rts.h"
-#include "cJSON.h"
 #include <SDL3/SDL.h>
 #include "cpu_main.h"
 #include "pc1500_keys.h"
@@ -83,6 +82,9 @@ void lh5801_bind_pc1500(void)
   lh5801_set_in_hook(pc1500_in_read);
 }
 
+#ifdef LOG_LEVEL_ALL
+/* The PockEmul trace (pockemul.json) that make LOG_LEVEL_ALL=1 compares
+   the model with, one JSON record per line. */
 unit open_json_file(const_sail_string file)
 {
     state.json_file = fopen(file, "r");
@@ -145,6 +147,7 @@ uint64_t int_json_get_field(const_sail_string item)
     return -1;
     return UNIT;
 }
+#endif
 
 unit SDL_Delay_c(unit u)
 {

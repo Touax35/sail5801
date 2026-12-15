@@ -6,7 +6,6 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 
 #include <stdio.h>
 #include <string.h>
-#include "cJSON.h"
 #include "pc1500_view.h"
 #include "pc1500_keys.h"
 #include "pc1500_font.h"

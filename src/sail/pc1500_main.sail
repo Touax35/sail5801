@@ -33,7 +33,15 @@ function pc1500_all_reset() = {
     lh5810_reset();
 }
 
+// The PockEmul trace (LOG_LEVEL_ALL): main opens it before the first
+// instruction and closes it at the end. Without the option, these do nothing.
+val trace_open : unit -> unit
+val trace_close : unit -> unit
+
 $ifdef LOG_LEVEL_ALL
+    function trace_open() = open_json_file("pockemul.json")
+    function trace_close() = close_json_file()
+
     function cpu_run(limit) = {
         cycle : int = 0;
         cont : bool = true;
@@ -44,11 +52,9 @@ $ifdef LOG_LEVEL_ALL
     
             cont = json_read_expected_cpu_registers();
             if cont then {
-                if log_reference then {
-                    print("{");
-                    print(json_cpu_registers(expected));
-                    print("}\n");
-                };
+                print("{");
+                print(json_cpu_registers(expected));
+                print("}\n");
         
                 start_log_bus_access();
                 cpu.IN = expected.IN;
@@ -57,15 +63,13 @@ $ifdef LOG_LEVEL_ALL
                 end_log_bus_access();
 
                 // log machine state in json format
-                if log_machine_state then {
-                    print("{");
-                    print(json_cpu_registers(cpu));
-                    print(", ");
-                    print(json_assembler);
-                    print(", ");
-                    print(json_log_access_elements());
-                    print("}\n");
-                };
+                print("{");
+                print(json_cpu_registers(cpu));
+                print(", ");
+                print(json_assembler);
+                print(", ");
+                print(json_log_access_elements());
+                print("}\n");
 
                 cycle = cycle + c;
                 if c <= 0 then {
@@ -85,6 +89,9 @@ $ifdef LOG_LEVEL_ALL
         }
     }
 $else // not LOG_LEVEL_ALL
+    function trace_open() = ()
+    function trace_close() = ()
+
     function cpu_run(limit) = {
         var time : int = 0;
         var cycle : int = 0;
@@ -122,7 +129,7 @@ $endif
 
 function main() = {
 
-    open_json_file("pockemul.json");
+    trace_open();
     cpu_init();
     mem_init();
     host_mem_ready_c();
@@ -131,5 +138,5 @@ function main() = {
     cpu.PC = bus_read(ME0, 0xFFFE) @ bus_read(ME0, 0xFFFF);
     cpu_run(16777216);  // (0x0000000001000000);
     print("Info: (main.sail) lh5801 quitting\n");
-    close_json_file();
+    trace_close();
 }

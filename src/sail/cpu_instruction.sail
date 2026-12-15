@@ -1444,7 +1444,8 @@ function clause asm(RDP()) = {
 union clause ast = ITA : unit
 function clause decode_FD 0xBA = Some(ITA())
 function clause execute(ITA()) = {
-    if force_IN_from_reference == false then {
+    // With LOG_LEVEL_ALL, the IN port comes from the PockEmul trace.
+    if log_level_all == false then {
         IN_port_read();
     };
     cpu.A = cpu.IN;

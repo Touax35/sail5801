@@ -4,11 +4,19 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 */
 
+#ifdef LOG_LEVEL_ALL
+#include <stdio.h>
+#include "cJSON.h"
+#endif
+
 typedef struct {
     uint64_t display_buffer[160];
+#ifdef LOG_LEVEL_ALL
+    /* The PockEmul trace (pockemul.json) of make LOG_LEVEL_ALL=1. */
     FILE *json_file;
     cJSON *json;
     char line[1024];
+#endif
 } AppState;
 
 // IN0

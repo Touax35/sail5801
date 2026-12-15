@@ -4,6 +4,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 */
 
+enum log_access_e = INSTRUCTION | READ | WRITE | INPUT
+val log_bus_access : (ME_e, log_access_e, bits(8)) -> unit
+val start_log_bus_access : unit -> unit
+val end_log_bus_access : unit -> unit
+
+// The PockEmul trace of LOG_LEVEL_ALL (cpu_config.sail): only then.
+$ifdef LOG_LEVEL_ALL
 val open_json_file = impure { _: "open_json_file" } : (string) -> unit
 val read_one_json_line = impure { _: "read_one_json_line" } : (unit) -> bits(8)
 val close_json_file = impure { _: "close_json_file" } : (unit) -> unit
@@ -13,11 +20,6 @@ val int_json_get_field8 = impure { _: "int_json_get_field" } : (string) -> bits(
 val int_json_get_field9 = impure { _: "int_json_get_field" } : (string) -> bits(9)
 val int_json_get_field16 = impure { _: "int_json_get_field" } : (string) -> bits(16)
 overload int_json_get_field = {int_json_get_field4, int_json_get_field8, int_json_get_field9, int_json_get_field16}
-
-enum log_access_e = INSTRUCTION | READ | WRITE | INPUT
-val log_bus_access : (ME_e, log_access_e, bits(8)) -> unit
-val start_log_bus_access : unit -> unit
-val end_log_bus_access : unit -> unit
 
 val json_element : (string, vector(5, bits(8)), int) -> string
 val json_cpu_register16 : (string, bits(16)) -> string
@@ -29,4 +31,4 @@ val json_log_access_elements : unit -> string
 val json_cpu_registers : cpu_state -> string
 val json_read_expected_cpu_registers : unit -> bool
 val json_compare_against_expected : cpu_state -> bool
-
+$endif

@@ -21,6 +21,7 @@ OPTIONS := V_REGISTER NEW_MNEMONICS LOG_LEVEL_ALL
 $(foreach o,$(OPTIONS),$(if $(filter-out 0 1,$($(o))),$(error $(o) must be 0 or 1, not "$($(o))")))
 
 SAIL_DEFINES :=
+C_DEFINES :=
 CFG_PARTS :=
 ifeq ($(V_REGISTER),1)
   SAIL_DEFINES += -D V_REGISTER
@@ -32,6 +33,8 @@ ifeq ($(NEW_MNEMONICS),1)
 endif
 ifeq ($(LOG_LEVEL_ALL),1)
   SAIL_DEFINES += -D LOG_LEVEL_ALL
+  # The C side of the trace (src/c/cpu_rts.c) is compiled only then.
+  C_DEFINES += -DLOG_LEVEL_ALL
   CFG_PARTS += log
 endif
 
@@ -208,7 +211,7 @@ $(B)/emu/cpu_sail.c: $(SAIL_SOURCES) Makefile model.mk
 	SAIL_DIR=$(SAIL_DIR) $(SAIL) $(SAIL_FLAGS) -o $(B)/emu/cpu_sail src/sail/pc1500.sail
 
 $(EMU): $(B)/emu/cpu_sail.c $(wildcard src/c/*.c) $(HEADERS)
-	$(CC) $(CFLAGS) $(INCLUDES) $(SDL_CFLAGS) -I$(B)/emu $(B)/emu/cpu_sail.c src/c/*.c $(SAIL_LIB_SRC) $(SDL_LIBS) $(LIBS) -o $@
+	$(CC) $(CFLAGS) $(C_DEFINES) $(INCLUDES) $(SDL_CFLAGS) -I$(B)/emu $(B)/emu/cpu_sail.c src/c/*.c $(SAIL_LIB_SRC) $(SDL_LIBS) $(LIBS) -o $@
 
 # Model for the tests: the same Sail options as uCsim (prefix lh_).
 $(B)/model/cpu_sail.c: $(SAIL_SOURCES) Makefile model.mk

@@ -321,7 +321,9 @@ int main(int argc, char *argv[])
     if (argc < 0)
         return 1;
     lh5801_bind_pc1500();
+#ifdef LOG_LEVEL_ALL
     state.json_file = NULL;
+#endif
     keys_reset();
     for (int i = 0; i < SDL_SCANCODE_COUNT; i++) held_by_scancode[i] = -1;
     for(int i = 0; i < 160; i++) {state.display_buffer[i] = 0;}

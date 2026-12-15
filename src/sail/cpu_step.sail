@@ -117,13 +117,13 @@ function fetch_decode_execute() = {
     match x {
         Some(instr) => {
             // asm should be before the execute since execute modifies the PC.
-            // log_machine_state is constant-folded from the build mode.
-            if log_machine_state then {
+            // log_level_all is fixed at compile time (cpu_config.sail).
+            if log_level_all then {
                 asm(instr);
             };
             cycle = execute(instr);
             timer_advance(cycle);
-            if log_machine_state then {
+            if log_level_all then {
                 json_assembler = asm_to_json();
             };
         },
