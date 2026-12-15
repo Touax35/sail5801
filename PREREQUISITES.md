@@ -1,6 +1,6 @@
 # Prerequisites
 
-This page lists what you need to install to build and run `sail-lh5801`. Which items you need depends on the targets you use:
+This page lists what you need to install to build and run `sail5801`. Which items you need depends on the targets you use:
 
 | Target | Needs |
 |---|---|

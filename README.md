@@ -1,4 +1,4 @@
-# sail-lh5801
+# sail5801
 
 A model of the Sharp LH5801 microprocessor, the CPU of the Sharp PC-1500 pocket computer. The model is written in [Sail](https://github.com/rems-project/sail), and the Sail compiler translates it to C.
 
