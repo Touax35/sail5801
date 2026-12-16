@@ -121,7 +121,7 @@ uCsim does not use this Makefile's `SAIL_FLAGS`. It runs Sail itself in `../ucsi
 | | Without `-O` | With `-O` |
 |---|---|---|
 | Model alone, headless (instructions/s) | 133,000 | 836,000 (×6.3) |
-| `forth/cam5801-12` `make quick` on uCsim | 31.3 s | 6.4 s (×4.9) |
+| `forth5801/cam5801` `make quick` on uCsim | 31.3 s | 6.4 s (×4.9) |
 
 `test/lh5801-regress.py --smoke` passes (8/8), and so does `make quick`: smoke, sanity, pc1500, autoload.
 
