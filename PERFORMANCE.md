@@ -15,7 +15,7 @@
 
 ## Measurements
 
-The numbers come from a headless loop of `lh5801_step()` on `etc/PC-1500.ROM`: 3 million instructions, Apple Silicon, `cc -O2`. See [Benchmark](#benchmark).
+The numbers come from a headless loop of `lh5801_step()` on `PC-1500.ROM` (`../lhconf/rom/pc1500`): 3 million instructions, Apple Silicon, `cc -O2`. See [Benchmark](#benchmark).
 
 | Build | Instructions/s | Real PC-1500 = ×1 (1.3 MHz) |
 |---|---|---|
@@ -146,7 +146,7 @@ SAIL_DIR=$SD $(opam var sail:bin)/sail -c -O --c-no-main --c-include cpu_rts.h -
 cc -O2 -w $INC -Ibuild/bench build/bench/cpu_sail.c bench.c \
    src/ucsim/lh5801_model.c src/ucsim/rts_stub.c src/c/cpu_mem.c $SD/lib/*.c \
    -lz $(pkg-config --libs gmp) -o bench
-./bench etc/PC-1500.ROM 3000000
+./bench ../lhconf/rom/pc1500/PC-1500.ROM 3000000
 ```
 
 `bench.c` (not in the repository):

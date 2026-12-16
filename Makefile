@@ -49,7 +49,7 @@ B := build/$(CFG)
 # Tools
 #==============
 
-ROM_FILE ?= etc/PC-1500.ROM
+ROM_FILE ?= ../lhconf/rom/pc1500/PC-1500.ROM
 
 # Machine options of the emulator (not CPU options: same build directory).
 # CE155=1 plugs in a CE-155 8 KB RAM module (3800H-3FFFH, 4800H-5FFFH).

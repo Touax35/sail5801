@@ -32,7 +32,7 @@ zlib is not needed. The Makefile links `-lz`, but no source and no file of the S
 | Dependency | Tested version | Used for |
 |---|---|---|
 | SDL3 | 3.4.20 | Window, rendering, events, threads, timing |
-| A PC-1500 ROM | — | `etc/PC-1500.ROM` (in the repository), or `ROM_FILE=path` |
+| A PC-1500 ROM | — | `../lhconf/rom/pc1500/PC-1500.ROM` (the sibling repository `lhconf`), or `ROM_FILE=path` |
 | A TrueType font, found at run time | — | Labels of the keyboard picture. See below. |
 
 `src/c/pc1500_font.c` tries these fonts in order and uses the first one it finds:

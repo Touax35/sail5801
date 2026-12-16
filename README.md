@@ -44,7 +44,7 @@ make regress               # SDCC smoke regression on ../ucsim5801
 make help
 ```
 
-`make run` needs a PC-1500 ROM in `etc/PC-1500.ROM` (or `ROM_FILE=path`). See [PC-1500 emulator](#pc-1500-emulator).
+`make run` needs a PC-1500 ROM. It reads `../lhconf/rom/pc1500/PC-1500.ROM`, or the path in `ROM_FILE=`. See [PC-1500 emulator](#pc-1500-emulator).
 
 ## Contents
 
