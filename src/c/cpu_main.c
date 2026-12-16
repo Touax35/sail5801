@@ -40,6 +40,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #include "cpu_main.h"
 #include "pc1500_keys.h"
 #include "pc1500_view.h"
+#include "ce158.h"
 
 int model_main(int argc, char *argv[]);
 
@@ -256,11 +257,83 @@ static void handle_text_input(const char *text)
     }
 }
 
+/* Option --type TEXT: the text is typed on the PC-1500 keyboard as the
+   ROM scans it (the same taps as host text input). \n is ENTER, \o holds
+   ON for a while, \w waits, \d is DEL (SHIFT then LEFT),
+   \1 to \6 are F1 to F6, \s makes the --serial-in bytes available (if the
+   text has \s, they are held until then, as a host that sends later). */
+static const char *type_text;
+static size_t type_pos;
+static int type_pending[2], type_n, type_i;
+
+/* ON key held by \o: the number of calls left. */
+static long type_on_left;
+
+/* Called by the emulator thread once per instruction. */
+void host_type_pump(void)
+{
+    if (type_on_left > 0) {
+        if (--type_on_left == 0)
+            keys_set_on(0);
+        return;
+    }
+    if (type_on_left < 0) {
+        type_on_left++;
+        return;
+    }
+    if (type_n == 0) {
+        if (!type_text || !type_text[type_pos])
+            return;
+        unsigned char c = (unsigned char)type_text[type_pos++];
+        if (c == '\\' && type_text[type_pos]) {
+            unsigned char e = (unsigned char)type_text[type_pos++];
+            if (e == 'n') {
+                c = '\n';
+            } else if (e == 'o') {                  /* ON/BREAK key */
+                keys_set_on(1);
+                type_on_left = 30000;
+                return;
+            } else if (e == 's') {                  /* send the --serial-in bytes */
+                ce158_release_in();
+                return;
+            } else if (e == 'w') {                  /* wait */
+                type_on_left = -1000000;
+                return;
+            } else if (e >= '1' && e <= '6') {      /* F1 to F6 */
+                static const int fkey[6] = { PC1500_F1, PC1500_F2, PC1500_F3,
+                                             PC1500_F4, PC1500_F5, PC1500_F6 };
+                type_pending[0] = fkey[e - '1'];
+                type_n = 1;
+                type_i = 0;
+                goto queue;
+            } else if (e == 'd') {                  /* DEL: SHIFT, LEFT */
+                type_pending[0] = PC1500_SHIFT;
+                type_pending[1] = PC1500_LEFT;
+                type_n = 2;
+                type_i = 0;
+                goto queue;
+            }
+        }
+        type_n = char_to_tap_actions(c, type_pending);
+        type_i = 0;
+        if (type_n == 0)
+            return;
+    }
+queue:
+    if (keys_tap(type_pending + type_i, type_n - type_i)) {
+        type_n = 0;
+    }
+}
+
 typedef struct {
     int argc;
     char **argv;
     AppState *state;
 } ThreadContext;
+
+static int headless;
+static struct ce158_options ce158_opt;
+static int ce158_on;
 
 int emulator_thread(void *arg)
 {
@@ -275,6 +348,20 @@ int emulator_thread(void *arg)
                        ME0 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH
      --load ADDR,FILE  write FILE at ADDR (ME0) after mem_init; repeatable
      --turbo           run as fast as the host can, not at 1.3 MHz
+     --ce158           plug in a CE-158 (RS-232C and printer interface)
+     --ce158-rom FILE  the 16 KB CE-158 ROM image (default: lhconf/rom)
+     --serial-pty LINK serial line on a pseudo-terminal, LINK is a symbolic
+                       link to it (default with --ce158: no link)
+     --serial-in FILE  bytes that the CE-158 receives first
+     --serial-out FILE bytes that the CE-158 sends ("-" is stdout)
+     --serial-baud N   receive speed of the serial line (default 1200)
+     --serial-out-stop N  exit when the CE-158 has sent N bytes
+     --type TEXT       type TEXT on the keyboard (\n ENTER, \o ON, \d DEL, \1-\6 F1-F6, \w wait,
+                       \s start the --serial-in bytes)
+     --headless        no window: run until --max-cycles or SIGINT
+     --screen          with --max-cycles: print the display as text at the end
+     --dump ADDR,LEN   with --max-cycles: print LEN bytes of ME0 at the end
+     --max-cycles N    stop after N cycles (checked every 10 ms of emulated time)
    Returns the new argc, or -1 on a bad option. */
 static int take_host_options(int argc, char *argv[])
 {
@@ -286,6 +373,43 @@ static int take_host_options(int argc, char *argv[])
             lh5801_set_xram(1);
         } else if (strcmp(argv[i], "--turbo") == 0) {
             host_turbo = 1;
+        } else if (strcmp(argv[i], "--dump") == 0 && i + 1 < argc) {
+            char *cp;
+            i++;
+            if (host_ndumps == HOST_MAX_DUMPS) {
+                fprintf(stderr, "At most %d --dump options\n", HOST_MAX_DUMPS);
+                return -1;
+            }
+            host_dumps[host_ndumps].addr = strtoull(argv[i], &cp, 0);
+            if (*cp != ',') {
+                fprintf(stderr, "Could not parse --dump %s (ADDR,LEN)\n", argv[i]);
+                return -1;
+            }
+            host_dumps[host_ndumps].len = strtoull(cp + 1, NULL, 0);
+            host_ndumps++;
+        } else if (strcmp(argv[i], "--screen") == 0) {
+            host_screen = 1;
+        } else if (strcmp(argv[i], "--headless") == 0) {
+            headless = 1;
+        } else if (strcmp(argv[i], "--ce158") == 0) {
+            ce158_on = 1;
+        } else if (strcmp(argv[i], "--ce158-rom") == 0 && i + 1 < argc) {
+            ce158_opt.rom = argv[++i];
+        } else if (strcmp(argv[i], "--serial-pty") == 0 && i + 1 < argc) {
+            ce158_opt.use_pty = 1;
+            ce158_opt.pty_link = argv[++i];
+        } else if (strcmp(argv[i], "--serial-in") == 0 && i + 1 < argc) {
+            ce158_opt.in_file = argv[++i];
+        } else if (strcmp(argv[i], "--serial-out") == 0 && i + 1 < argc) {
+            ce158_opt.out_file = argv[++i];
+        } else if (strcmp(argv[i], "--serial-baud") == 0 && i + 1 < argc) {
+            ce158_opt.baud = strtol(argv[++i], NULL, 0);
+        } else if (strcmp(argv[i], "--serial-out-stop") == 0 && i + 1 < argc) {
+            ce158_opt.stop_after = strtoul(argv[++i], NULL, 0);
+        } else if (strcmp(argv[i], "--type") == 0 && i + 1 < argc) {
+            type_text = argv[++i];
+        } else if (strcmp(argv[i], "--max-cycles") == 0 && i + 1 < argc) {
+            host_max_cycles = strtoull(argv[++i], NULL, 0);
         } else if (strcmp(argv[i], "--load") == 0) {
             char *cp;
             uint64_t addr;
@@ -324,9 +448,27 @@ int main(int argc, char *argv[])
 #ifdef LOG_LEVEL_ALL
     state.json_file = NULL;
 #endif
+    if (ce158_on) {
+        if (!ce158_opt.use_pty && !ce158_opt.in_file && !ce158_opt.out_file)
+            ce158_opt.use_pty = 1;
+        if (ce158_open(&ce158_opt) < 0)
+            return 1;
+        if (type_text && strstr(type_text, "\\s"))
+            ce158_hold_in();
+        lh5801_set_ce158(1);
+    } else if (ce158_opt.use_pty || ce158_opt.in_file || ce158_opt.out_file) {
+        fprintf(stderr, "The --serial options need --ce158\n");
+        return 1;
+    }
     keys_reset();
     for (int i = 0; i < SDL_SCANCODE_COUNT; i++) held_by_scancode[i] = -1;
     for(int i = 0; i < 160; i++) {state.display_buffer[i] = 0;}
+
+    if (headless) {
+        int rc = model_main(argc, argv);
+        ce158_close();
+        return rc;
+    }
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
@@ -409,4 +551,5 @@ int main(int argc, char *argv[])
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
+    ce158_close();
 }

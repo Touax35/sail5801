@@ -21,6 +21,8 @@ function bus_data(me, addr) = {
         ROM(addr_region) => mem_read_c(0b0, addr_region), // ME0
         DISPLAY(addr_region) => mem_read_c(0b0, addr_region),
         IO(addr_region) => lh5810_read(addr_region), // ME1
+        CE158_ROM(addr_region) => ce158_read_c(cpu.PU, 0b0, addr_region), // ME0
+        CE158_IO(addr_region) => ce158_read_c(cpu.PU, 0b1, addr_region), // ME1
         OPEN_BUS() => 0xFF,
     }
 }
@@ -39,6 +41,9 @@ function bus_store(me, addr, data) = {
         },
         IO(addr_region) => {
             lh5810_write(addr_region, data);
+        },
+        CE158_IO(addr_region) => {
+            ce158_write_c(addr_region, data);
         },
         _ => { print(""); /* ignore writes */ }
     };
@@ -89,8 +94,11 @@ function decode_region(cs, me, addr) = {
         }
 
     } else if cs[Y2] == 0b0 then {
+        // The CE-158 ROM: 8 KB at 8000H-9FFFH while PV is set.
+        if (lh5801_ce158() == 0b1) & (me == ME0) & (cpu.PV == 0b1) & (addr[15..13] == 0b100) then
+            CE158_ROM(addr)
         // Extended RAM (development option): 8000H-BFFFH.
-        if (lh5801_xram() == 0b1) & (me == ME0) then
+        else if (lh5801_xram() == 0b1) & (me == ME0) then
             RAM(me, real_addr)
         else
             OPEN_BUS()
@@ -100,6 +108,8 @@ function decode_region(cs, me, addr) = {
             ROM(addr)
         else if cs[PC1500_IO] == 0b0 then 
             IO(addr[3..0])
+        else if (lh5801_ce158() == 0b1) & (addr[15..12] == 0xD) then
+            CE158_IO(addr)
         else
             OPEN_BUS()
 

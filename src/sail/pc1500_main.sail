@@ -112,6 +112,10 @@ $else // not LOG_LEVEL_ALL
             } else {
                 cycle = cycle + c;
                 slice_cycle = slice_cycle + c;
+                rtc_tp_step(c);
+                if lh5801_ce158() == 0b1 then {
+                    ce158_tick_c(get_slice_int(32, c, 0));
+                };
                 cont = true;
             };
             if slice_cycle >= throttle_slice then {
@@ -134,6 +138,8 @@ function main() = {
     mem_init();
     host_mem_ready_c();
     pc1500_io.PB7 = 0b0;
+    pc1500_io.TP = 0b0;
+    rtc_tp_count = 0;
     lh5810_reset();
     cpu.PC = bus_read(ME0, 0xFFFE) @ bus_read(ME0, 0xFFFF);
     cpu_run(16777216);  // (0x0000000001000000);

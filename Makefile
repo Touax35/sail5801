@@ -62,7 +62,13 @@ CE155 ?= 0
 XRAM ?= 0
 TURBO ?= 0
 LOAD ?=
-RUN_OPTS := $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
+# CE158=1 plugs in a CE-158 (RS-232C and printer interface). Its serial line
+# is a pseudo-terminal: the emulator prints the device name, and
+# CE158_LINK is a symbolic link to it. CE158_ROM is the 16 KB ROM image.
+CE158 ?= 0
+CE158_ROM ?= ../lhconf/rom/ce158/CE-158_ROM_ORIG.bin
+CE158_LINK ?= /tmp/pc1500-ce158.tty
+RUN_OPTS := $(if $(filter 1,$(CE158)),--ce158 --ce158-rom $(CE158_ROM) --serial-pty $(CE158_LINK)) $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
 
 SAIL_DIR ?= $(shell opam var sail:share 2>/dev/null)
 SAIL ?= $(shell opam var sail:bin 2>/dev/null)/sail
@@ -189,6 +195,7 @@ help:
 	@echo ""
 	@echo "Emulator (make run) options:"
 	@echo "  CE155=1                     Plug in a CE-155 8 KB RAM module"
+	@echo "  CE158=1                     Plug in a CE-158 (serial line on a pseudo-terminal, CE158_LINK)"
 	@echo "  XRAM=1                      Extended RAM (development option)"
 	@echo "  TURBO=1                     Do not hold the CPU to its 1.3 MHz clock"
 	@echo "  LOAD=ADDR,FILE ...          Fill memory with FILE at ADDR before the start"

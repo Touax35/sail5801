@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### CE-158
+
+- The emulator can plug in a CE-158 RS-232C and printer interface: `--ce158`, or `make run CE158=1`. The original ROM runs at 8000H-9FFFH (ME0, PV set, bank by PU). The LH5811 and the CDP1854A UART are at D000H-DFFFH (ME1). The serial line is a pseudo-terminal, or a file (`--serial-in`, `--serial-out`). Received bytes come at 1200 baud (`--serial-baud`). There are no UART interrupts.
+- PB5 of the LH5810 is now the TP output of the uPD1990AC clock chip, a 64 Hz square wave. Before, it never changed, and a ROM routine that counts its edges (the CE-158 `TERMINAL` menu) waited for ever.
+- Test options: `--headless`, `--max-cycles`, `--screen`, `--dump`, `--serial-out-stop` and `--type`.
+
 ### Strict model and build options
 
 - With no option, the model is strictly the LH5801 of the Sharp manual. Before, `cpu.sail` contained `$define V_REGISTER`, so the V register was always on.

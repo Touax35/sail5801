@@ -23,6 +23,12 @@ unit mem_write_c(uint64_t, uint64_t, uint64_t);
 uint64_t mem_read_c(uint64_t, uint64_t);
 unit display_write_c(uint64_t, uint64_t);
 uint64_t IN_port_read_c(uint64_t PA);
+/* The CE-158 (src/c/ce158.c): pu selects the ROM bank, me is 0 for the
+   ROM and 1 for the LH5811 and the UART. */
+uint64_t ce158_read_c(uint64_t pu, uint64_t me, uint64_t addr);
+unit ce158_write_c(uint64_t addr, uint64_t byte);
+/* Called after each instruction while a CE-158 is plugged in. */
+unit ce158_tick_c(uint64_t cycles);
 
 unit printf_hex_c(const_sail_string str, uint64_t d);
 unit sprintf_hex_c(sail_string *out, const_sail_string str, uint64_t d);
@@ -40,6 +46,17 @@ unit SDL_Delay_c(unit u);
 unit host_throttle_c(uint64_t cycles);
 /* Option --turbo: host_throttle_c never sleeps. */
 extern int host_turbo;
+/* Option --max-cycles: exit after this many cycles, 0 for no limit. */
+extern uint64_t host_max_cycles;
+/* Option --screen: print the display (160 columns, 8 rows) as text at the end. */
+extern int host_screen;
+/* Option --dump ADDR,LEN: with --max-cycles, print LEN bytes of ME0 at the end. */
+#define HOST_MAX_DUMPS 8
+struct host_dump { uint64_t addr, len; };
+extern struct host_dump host_dumps[HOST_MAX_DUMPS];
+extern int host_ndumps;
+/* Option --type: queue the next key of the text (src/c/cpu_main.c). */
+void host_type_pump(void);
 uint64_t host_poll_c(unit u);
 unit host_mem_ready_c(unit u);
 

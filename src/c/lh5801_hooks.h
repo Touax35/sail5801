@@ -37,6 +37,11 @@ uint64_t lh5801_ce155(uint64_t unit);
    Only used by the PC-1500 decode. Sail calls lh5801_xram(). */
 void lh5801_set_xram(int on);
 uint64_t lh5801_xram(uint64_t unit);
+/* Non-zero: a CE-158 is plugged in (ROM at 8000H-9FFFH while PV is set,
+   LH5811 and UART in ME1 D000H-DFFFH, src/c/ce158.c). Only used by the
+   PC-1500 decode. Sail calls lh5801_ce158(). */
+void lh5801_set_ce158(int on);
+uint64_t lh5801_ce158(uint64_t unit);
 /* IN port value for one key code (uCsim KEY register). */
 uint64_t lh5801_key_matrix(uint64_t key, uint64_t pa);
 

@@ -52,7 +52,7 @@ make help
 |---|---|
 | `src/sail/` | The Sail model, in three parts. The LH5801: `cpu_*.sail` (`cpu_core_h.sail` and `cpu_core.sail` list them. `cpu_model.sail` has the functions that C hosts call). The buses: `bus_flat.sail`, and the PC-1500 in `pc1500_*.sail` (address decoder, LH5810, display, ALL RESET, run loop). The top files: `lh5801.sail` (LH5801 on the flat bus), `pc1500.sail` (the emulator), `list.sail` (the instruction table). |
 | `model.mk` | The top file and the `--c-preserve` list of the flat-bus model, read by this Makefile and by uCsim's `Makefile.in`. |
-| `src/c/` | The SDL3 PC-1500 emulator: The files are:<br>`cpu_main.c`: window, events, host key mapping, and the `--ce155`, `--xram`, `--turbo` and `--load` options.<br>`pc1500_view.c`: drawing of the display and the keyboard.<br>`pc1500_font.c`: TrueType text, with the vendored `stb_truetype.h` (public domain or MIT).<br>`pc1500_keys.c`: key matrix, tap queue, ON and ALL RESET.<br>`cpu_rts.c`: hooks between the model and the emulator. |
+| `src/c/` | The SDL3 PC-1500 emulator: The files are:<br>`cpu_main.c`: window, events, host key mapping, and the host options (`--ce155`, `--ce158`, `--xram`, `--turbo`, `--load`, `--headless`, `--type`).<br>`ce158.c`: the CE-158 ROM, UART and serial link.<br>`pc1500_view.c`: drawing of the display and the keyboard.<br>`pc1500_font.c`: TrueType text, with the vendored `stb_truetype.h` (public domain or MIT).<br>`pc1500_keys.c`: key matrix, tap queue, ON and ALL RESET.<br>`cpu_rts.c`: hooks between the model and the emulator. |
 | `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`), and the stubs of the emulator's host functions (`rts_stub.c`). uCsim and the tests use it. See [uCsim interface](#ucsim-interface). |
 | `doc/` | The instruction descriptions of the Sharp manual, transcribed. |
 | `ISA/` | The instruction tables: `lh5801.csv` (strict) and `lh5801v.csv` (`V_REGISTER=1`). |
@@ -111,7 +111,9 @@ Optional, off by default:
 - A CE-155 8 KB RAM module (`--ce155`, or `make run CE155=1`). It adds RAM at 3800H-3FFFH (module area) and 4800H-5FFFH (S1 to S3 of the address decoder). With the internal 4000H-47FFH, RAM then runs from 3800H to 5FFFH.
 - Extended RAM (`--xram`, or `make run XRAM=1`). This is a development option, not a real module. It puts RAM in the open-bus ME0 areas 0000H-3FFFH, 4800H-6FFFH (S1 to S5) and 8000H-BFFFH. RAM then runs from 0000H to 6FFFH, plus 16 KB at 8000H. `forth/forthsh` (`make sail`) uses it.
 
-The LH5810 serial interface, the clock chip, the printer and the battery indicator are not emulated.
+- A CE-158 RS-232C and printer interface (`--ce158`, or `make run CE158=1`). See "CE-158" below.
+
+The LH5810 serial interface, the printer and the battery indicator are not emulated. Of the uPD1990AC clock chip, only its TP output is: a 64 Hz square wave on LH5810 PB5. The ROM counts its edges to measure time. The date and the time are not emulated.
 
 ### Options
 
@@ -121,10 +123,76 @@ The emulator takes these options before the Sail options (`-b`, ...):
 |---|---|---|
 | `--ce155` | `CE155=1` | Plug in the CE-155 RAM module |
 | `--xram` | `XRAM=1` | Extended RAM: 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH (development option) |
+| `--ce158` | `CE158=1` | Plug in the CE-158 (RS-232C). The serial line is a pseudo-terminal |
+| `--ce158-rom FILE` | `CE158_ROM=FILE` | The 16 KB CE-158 ROM image. The default is `../lhconf/rom/ce158/CE-158_ROM_ORIG.bin` |
+| `--serial-pty LINK` | `CE158_LINK=LINK` | Serial line on a pseudo-terminal. `LINK` is a symbolic link to it |
+| `--serial-in FILE` | | Bytes that the CE-158 receives first, before the host link |
+| `--serial-out FILE` | | Write the bytes that the CE-158 sends to FILE (`-` is stdout) |
+| `--serial-baud N` | | Receive speed of the serial line. The default is 1200 |
 | `--turbo` | `TURBO=1` | Run as fast as the host can. Without it, the CPU runs at its 1.3 MHz clock |
 | `--load ADDR,FILE` | `LOAD=ADDR,FILE ...` | Write FILE into memory (ME0) at ADDR before the first instruction. Up to 8 |
 
+For tests without a window there are more options:
+
+| Option | Effect |
+|---|---|
+| `--headless` | No window. The emulator runs until `--max-cycles` or until you stop it |
+| `--max-cycles N` | Stop after N CPU cycles |
+| `--screen` | With `--max-cycles`: print the display as dots at the end |
+| `--dump ADDR,LEN` | With `--max-cycles`: print LEN bytes of ME0 from ADDR at the end. Up to 8 |
+| `--serial-out-stop N` | Stop when the CE-158 has sent N bytes |
+| `--type TEXT` | Type TEXT on the keyboard. See below |
+
+In the `--type` text:
+
+| Escape | Effect |
+|---|---|
+| `\n` | ENTER |
+| `\o` | Hold ON for a short time |
+| `\d` | DEL (SHIFT, then LEFT) |
+| `\1` to `\6` | F1 to F6 |
+| `\w` | Wait about 1 million instructions |
+| `\s` | Make the `--serial-in` bytes available. If the text has `\s`, the CE-158 receives nothing from the file before it. That is what a host does when it sends after a command has started |
+
+A wait counts from the time a key is queued, not from the time BASIC runs the command. Put a few `\w` after a command that must start before the next step. In `TERMINAL` mode, put `\w\w` between two keys.
+
+After a cold start the ROM shows `NEW0?:CHECK`. Type `\w\o\w\d\wNEW0\n\w` first: wait, press ON, wait, press DEL, wait, then `NEW0`. `NEW0` makes the ROM measure the memory. Without it BASIC has little free memory, and `TERMINAL` stops with ERROR 51.
+
 Sail's own `-b ADDR,FILE` loads before the model's memory initialization, which fills 0000H-7FFFH. So use `-b` only for the ROM. `--load` writes after that initialization, so the contents are in RAM when the CPU starts. The ROM's cold start and ALL RESET leave them in place. For example, `forth/cam5801-12` (`make sail`) puts CamelForth at 3800H this way, and you start it from BASIC with `CALL &3800`.
+
+### CE-158
+
+`--ce158` plugs in a Sharp CE-158. The CE-158 ROM is the original 16 KB image (two 8 KB banks). The CPU sees one bank at 8000H-9FFFH (ME0) while the PV flip-flop is set. The PU flip-flop chooses the bank. The CE-158 LH5811 is at D000H-D1FFH (ME1) and its CDP1854A UART is at D200H-D3FFH (ME1).
+
+These BASIC commands of the CE-158 were checked on the emulator: `SETCOM`, `OUTSTAT`, `SETDEV`, `PRINT#`, `CSAVE M`, `CLOAD M` and `TERMINAL` (both directions).
+
+The serial line is a pseudo-terminal. The emulator prints its name. With `make run CE158=1` it is also at `/tmp/pc1500-ce158.tty` (`CE158_LINK=` changes that). Open it with any terminal program, for example `screen /tmp/pc1500-ce158.tty`. Or use `lhconf/tools/ce158link.py --no-modem`. The pseudo-terminal has no modem lines. The emulated cable holds CTS, DSR and CD on.
+
+A session on the emulator, after a cold start:
+
+```
+make run CE155=1 CE158=1
+(F12 for ON, then Delete for DEL)
+NEW0
+SETCOM 1200,8,N,1
+OUTSTAT 0
+SETDEV CO
+PRINT# "HELLO"
+```
+
+The text goes out on the pseudo-terminal. For a terminal, type `TERMINAL`. Wait for the menu `Terminal: Ent Aut Quit`, then press F4 ("Ent"). The PC-1500 sends XON (11H). Then each key goes to the host, and each byte from the host shows on the display.
+
+To load a program, type `SETDEV CI` and `CLOAD M`, then send a `CSAVE M` image (for example one made by `lhcom`, see `lhconf`). When the header has an entry address, `CLOAD M` starts the program after the load.
+
+What is modelled, and what is not:
+
+- A byte that the CPU writes to the UART goes to the host at once.
+- A byte from the host arrives one character time (10 bits) after the one before. The speed is 1200 baud, or `--serial-baud N`. `SETCOM` does not change it. A byte never arrives before the CPU has read the one before, so the host cannot overrun the UART. The timing matters: the ROM reads the data register while it waits, to drop old bytes.
+- The LH5811 timer, its own serial port, the printer (Centronics) port and the UART interrupts are not modelled. The CE-158 ROM polls, so the commands above do not need them.
+- The handshake lines read as good: CTS, CD and DSR are on, the battery is good. The baud select inputs PA6 and PA7 read 1. The ROM copies them to SETDEV at its start, and its send routine needs them.
+- Set `CE158_TRACE=1` in the environment to print every access to D000H-DFFFH on stderr.
+
+The test of the CE-158 ROM, `lhconf` (`make sail-ce158`), runs on this emulator.
 
 ### Window
 

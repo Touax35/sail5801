@@ -27,6 +27,22 @@ function lh5810_set_pb7(level) = {
     lh5810_update_int();
 }
 
+// The TP output of the uPD1990AC clock chip goes to PB5 (PC1500_connections.md
+// in pc1500/devices/pc1500/doc). It is a 64 Hz square wave: the ROM counts its
+// edges to measure time, for example the menu delay of the CE-158 TERMINAL.
+// Only TP is modelled, not the clock itself. Half a period of 64 Hz is
+// 1,300,000 / 128 = 10,156 CPU cycles.
+let rtc_tp_half : int = 10156
+register rtc_tp_count : int
+
+function rtc_tp_step(c) = {
+    rtc_tp_count = rtc_tp_count + c;
+    if rtc_tp_count >= rtc_tp_half then {
+        rtc_tp_count = rtc_tp_count - rtc_tp_half;
+        pc1500_io.TP = not_vec(pc1500_io.TP);
+    };
+}
+
 // RESET: all internal registers are 0, PA and PB are inputs (lh5810.pdf
 // section 3-4-4; T5810/src/LH5810.vhd). PB7 is the level of an input pin,
 // not a register: it is kept, so a key held during the reset does not make
@@ -73,7 +89,11 @@ function lh5810_read(rs) = {
             if pc1500_io.DDB[7] == 0b0 then {
                 pc1500_io.OPB[7] = pc1500_io.PB7;
             };
-            data = pc1500_io.OPB
+            data = pc1500_io.OPB;
+            // PB5 is the TP output of the clock chip when it is an input.
+            if pc1500_io.DDB[5] == 0b0 then {
+                data[5] = pc1500_io.TP;
+            }
         },
         0b1110 => data = pc1500_io.OPA, // PA port
         _ => data = mem_read_c(0b1, 0xF00 @ rs), // TODO: real registers 

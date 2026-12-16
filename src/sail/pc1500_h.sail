@@ -13,6 +13,16 @@ val lh5801_ce155 = impure { _: "lh5801_ce155" } : unit -> bits(1)
 /* Development option of the standalone emulator, not a real module: RAM in
    the open-bus ME0 areas 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH. */
 val lh5801_xram = impure { _: "lh5801_xram" } : unit -> bits(1)
+/* The standalone emulator sets this when a CE-158 (RS-232C and printer
+   interface) is plugged in: its ROM at 8000H-9FFFH (ME0, when PV is set,
+   bank by PU) and its LH5811 and UART at D000H-DFFFH (ME1). */
+val lh5801_ce158 = impure { _: "lh5801_ce158" } : unit -> bits(1)
+/* CE-158 bus cycles (src/c/ce158.c). pu is the CPU flip-flop PU, which
+   selects the ROM bank. */
+val ce158_read_c = impure { _: "ce158_read_c" } : (bits(1), bits(1), bits(16)) -> bits(8)
+val ce158_write_c = impure { _: "ce158_write_c" } : (bits(16), bits(8)) -> unit
+// Called after each instruction with its cycles: the UART receive timing.
+val ce158_tick_c = impure { _: "ce158_tick_c" } : bits(32) -> unit
 val display_write_c = impure { _: "display_write_c" } : (bits(16), bits(8)) -> unit
 
 union region_t = {
@@ -20,6 +30,8 @@ union region_t = {
     ROM : bits(16),
     DISPLAY : bits(16),
     IO : bits(4),
+    CE158_ROM : bits(16),
+    CE158_IO : bits(16),
     OPEN_BUS : unit,
 }
 
@@ -59,6 +71,7 @@ struct lh5810_state = {
     OPC : bits(8), // OPC register
     F : bits(8), // F register
     PB7 : bits(1), // level of the PB7 input pin (the ON key on the PC-1500)
+    TP : bits(1), // level of the PB5 input pin: TP output of the uPD1990AC clock chip
     INT : bits(1), // INT output, active high here: OR of (IF & MSK)
 }
 
@@ -70,6 +83,7 @@ val lh5810_write : (bits(4), bits(8)) -> unit
 val lh5810_reset : unit -> unit
 val lh5810_update_int : unit -> unit
 val lh5810_set_pb7 : bits(1) -> unit
+val rtc_tp_step : int -> unit
 
 // ALL RESET of the PC-1500 (pc1500_main.sail)
 val pc1500_all_reset : unit -> unit
