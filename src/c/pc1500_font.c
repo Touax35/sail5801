@@ -139,6 +139,10 @@ static Entry *render(SDL_Renderer *r, enum font_face face, float cap,
     if (!f || strlen(text) >= sizeof cache[0].text)
         return NULL;
 
+    /* A small change of scale reuses the textures: SDL scales them. Rasterizing all the text
+       at every step of a drag resize is too slow. */
+    if (cache_pxs > 0 && pxs > cache_pxs * 0.88f && pxs < cache_pxs * 1.14f)
+        pxs = cache_pxs;
     if (pxs != cache_pxs) {           /* window resized: start again */
         for (int i = 0; i < cache_used; i++)
             SDL_DestroyTexture(cache[i].tex);
@@ -271,6 +275,7 @@ bool font_draw(SDL_Renderer *r, enum font_face face, float x, float y,
     const Entry *e = render(r, face, cap, pxs, utf8);
     if (!e)
         return false;
+    pxs = e->pxs;
     float ox;                          /* left edge of the texture */
     if (align == ALIGN_LEFT)
         ox = x - 2 / pxs;                  /* pen origin at x */
@@ -290,6 +295,7 @@ bool font_draw_centred(SDL_Renderer *r, enum font_face face, float cx,
     const Entry *e = render(r, face, cap, pxs, utf8);
     if (!e)
         return false;
+    pxs = e->pxs;
     float ix = (e->ink_x0 + e->ink_x1) / 2 / pxs;
     float iy = (e->ink_y0 + e->ink_y1) / 2 / pxs;
     blit(r, e, cx - ix, cy - iy, pxs, colour);
