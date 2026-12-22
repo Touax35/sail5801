@@ -259,7 +259,9 @@ static void handle_text_input(const char *text)
 
 /* Option --type TEXT: the text is typed on the PC-1500 keyboard as the
    ROM scans it (the same taps as host text input). \n is ENTER, \o holds
-   ON for a while, \w waits, \d is DEL (SHIFT then LEFT),
+   ON for a while, \w waits, \d is DEL (SHIFT then LEFT), \i is INS
+   (SHIFT then RIGHT), \l is LEFT, \r is RIGHT, \c is CL, \m is SML,
+   \p is MODE (RUN or PRO),
    \1 to \6 are F1 to F6, \s makes the --serial-in bytes available (if the
    text has \s, they are held until then, as a host that sends later). */
 static const char *type_text;
@@ -306,10 +308,19 @@ void host_type_pump(void)
                 type_n = 1;
                 type_i = 0;
                 goto queue;
-            } else if (e == 'd') {                  /* DEL: SHIFT, LEFT */
+            } else if (e == 'd' || e == 'i') {      /* DEL, INS: SHIFT, arrow */
                 type_pending[0] = PC1500_SHIFT;
-                type_pending[1] = PC1500_LEFT;
+                type_pending[1] = e == 'd' ? PC1500_LEFT : PC1500_RIGHT;
                 type_n = 2;
+                type_i = 0;
+                goto queue;
+            } else if (e == 'l' || e == 'r' || e == 'c' || e == 'm' || e == 'p') {
+                /* LEFT, RIGHT, CL, SML, MODE */
+                type_pending[0] = e == 'l' ? PC1500_LEFT
+                                : e == 'r' ? PC1500_RIGHT
+                                : e == 'c' ? PC1500_CL
+                                : e == 'm' ? PC1500_SML : PC1500_MODE;
+                type_n = 1;
                 type_i = 0;
                 goto queue;
             }

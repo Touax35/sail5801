@@ -152,6 +152,12 @@ In the `--type` text:
 | `\n` | ENTER |
 | `\o` | Hold ON for a short time |
 | `\d` | DEL (SHIFT, then LEFT) |
+| `\i` | INS (SHIFT, then RIGHT) |
+| `\l` | LEFT |
+| `\r` | RIGHT |
+| `\c` | CL |
+| `\m` | SML (small letters on or off) |
+| `\p` | MODE (RUN or PRO) |
 | `\1` to `\6` | F1 to F6 |
 | `\w` | Wait about 1 million instructions |
 | `\s` | Make the `--serial-in` bytes available. If the text has `\s`, the CE-158 receives nothing from the file before it. That is what a host does when it sends after a command has started |
