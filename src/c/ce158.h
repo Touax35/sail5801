@@ -21,7 +21,9 @@ extern "C" {
 /* Serial link of the CE-158 to the host. At most one of pty and out.
    in_file is optional and is read first. NULL means not used. */
 struct ce158_options {
-    const char *rom;       /* 16 KB ROM image, NULL: the built-in default */
+    const char *rom;       /* 16 KB ROM image (low bank, then high bank), NULL: use the banks */
+    const char *rom_low;   /* 8 KB low bank (PU = 0), NULL: the built-in default */
+    const char *rom_high;  /* 8 KB high bank (PU = 1), NULL: the built-in default */
     const char *in_file;   /* bytes the CE-158 receives first */
     const char *out_file;  /* bytes the CE-158 sends, "-" for stdout */
     const char *pty_link;  /* symbolic link to the pseudo-terminal */

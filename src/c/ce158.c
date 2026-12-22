@@ -49,8 +49,12 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #define RX_MAX 65536u
 #define CE158_CPU_HZ 1300000L
 
-#ifndef CE158_ROM_DEFAULT
-#define CE158_ROM_DEFAULT "../lhconf/rom/ce158/CE-158_ROM_ORIG.bin"
+/* The dumps of the two banks of the original ROM. */
+#ifndef CE158_ROM_LOW_DEFAULT
+#define CE158_ROM_LOW_DEFAULT "../lhconf/rom/ce158/CE-158_ROM_SPV_RPU_LOW.bin"
+#endif
+#ifndef CE158_ROM_HIGH_DEFAULT
+#define CE158_ROM_HIGH_DEFAULT "../lhconf/rom/ce158/CE-158_ROM_SPV_SPU_HIGH.bin"
 #endif
 
 static unsigned char rom[ROM_SIZE];
@@ -122,22 +126,39 @@ static int open_pty(const char *link)
     return 0;
 }
 
-int ce158_open(const struct ce158_options *opt)
+/* Reads exactly size bytes of the file name into dst. The file must have
+   that size. Returns 0, or -1 with a message on stderr. */
+static int load_rom(const char *name, unsigned char *dst, size_t size)
 {
-    FILE *f;
-    const char *name = opt->rom ? opt->rom : CE158_ROM_DEFAULT;
-
-    f = fopen(name, "rb");
+    FILE *f = fopen(name, "rb");
     if (!f) {
         fprintf(stderr, "Error: cannot open the CE-158 ROM %s (see lhconf/rom/fetch.sh)\n", name);
         return -1;
     }
-    if (fread(rom, 1, ROM_SIZE, f) != ROM_SIZE) {
-        fprintf(stderr, "Error: the CE-158 ROM %s must be %u bytes\n", name, ROM_SIZE);
+    if (fread(dst, 1, size, f) != size || fgetc(f) != EOF) {
+        fprintf(stderr, "Error: the CE-158 ROM %s must be %zu bytes\n", name, size);
         fclose(f);
         return -1;
     }
     fclose(f);
+    return 0;
+}
+
+int ce158_open(const struct ce158_options *opt)
+{
+    if (opt->rom) {
+        if (opt->rom_low || opt->rom_high) {
+            fprintf(stderr, "Error: give either --ce158-rom or the two bank files, not both\n");
+            return -1;
+        }
+        if (load_rom(opt->rom, rom, ROM_SIZE) < 0)
+            return -1;
+    } else {
+        if (load_rom(opt->rom_low ? opt->rom_low : CE158_ROM_LOW_DEFAULT, rom, BANK_SIZE) < 0 ||
+            load_rom(opt->rom_high ? opt->rom_high : CE158_ROM_HIGH_DEFAULT, rom + BANK_SIZE,
+                     BANK_SIZE) < 0)
+            return -1;
+    }
     tx_stop = opt->stop_after;
     if (opt->baud > 0)
         rx_char_cycles = CE158_CPU_HZ * 10 / opt->baud;

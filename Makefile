@@ -64,11 +64,16 @@ TURBO ?= 0
 LOAD ?=
 # CE158=1 plugs in a CE-158 (RS-232C and printer interface). Its serial line
 # is a pseudo-terminal: the emulator prints the device name, and
-# CE158_LINK is a symbolic link to it. CE158_ROM is the 16 KB ROM image.
+# CE158_LINK is a symbolic link to it. CE158_ROM_LOW and CE158_ROM_HIGH are
+# the two 8 KB banks of the ROM. CE158_ROM, if you set it, is one 16 KB image
+# (low bank, then high bank) that replaces the two banks.
 CE158 ?= 0
-CE158_ROM ?= ../lhconf/rom/ce158/CE-158_ROM_ORIG.bin
+CE158_ROM_LOW ?= ../lhconf/rom/ce158/CE-158_ROM_SPV_RPU_LOW.bin
+CE158_ROM_HIGH ?= ../lhconf/rom/ce158/CE-158_ROM_SPV_SPU_HIGH.bin
+CE158_ROM ?=
+CE158_ROM_OPTS = $(if $(CE158_ROM),--ce158-rom $(CE158_ROM),--ce158-rom-low $(CE158_ROM_LOW) --ce158-rom-high $(CE158_ROM_HIGH))
 CE158_LINK ?= /tmp/pc1500-ce158.tty
-RUN_OPTS := $(if $(filter 1,$(CE158)),--ce158 --ce158-rom $(CE158_ROM) --serial-pty $(CE158_LINK)) $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
+RUN_OPTS := $(if $(filter 1,$(CE158)),--ce158 $(CE158_ROM_OPTS) --serial-pty $(CE158_LINK)) $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
 
 SAIL_DIR ?= $(shell opam var sail:share 2>/dev/null)
 SAIL ?= $(shell opam var sail:bin 2>/dev/null)/sail

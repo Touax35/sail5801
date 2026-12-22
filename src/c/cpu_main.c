@@ -349,7 +349,10 @@ int emulator_thread(void *arg)
      --load ADDR,FILE  write FILE at ADDR (ME0) after mem_init; repeatable
      --turbo           run as fast as the host can, not at 1.3 MHz
      --ce158           plug in a CE-158 (RS-232C and printer interface)
-     --ce158-rom FILE  the 16 KB CE-158 ROM image (default: lhconf/rom)
+     --ce158-rom-low FILE   the 8 KB low bank of the CE-158 ROM (PU = 0)
+     --ce158-rom-high FILE  the 8 KB high bank of the CE-158 ROM (PU = 1)
+                       (defaults: the two dumps in lhconf/rom/ce158)
+     --ce158-rom FILE  instead of the two banks, one 16 KB image: low bank, then high bank
      --serial-pty LINK serial line on a pseudo-terminal, LINK is a symbolic
                        link to it (default with --ce158: no link)
      --serial-in FILE  bytes that the CE-158 receives first
@@ -395,6 +398,10 @@ static int take_host_options(int argc, char *argv[])
             ce158_on = 1;
         } else if (strcmp(argv[i], "--ce158-rom") == 0 && i + 1 < argc) {
             ce158_opt.rom = argv[++i];
+        } else if (strcmp(argv[i], "--ce158-rom-low") == 0 && i + 1 < argc) {
+            ce158_opt.rom_low = argv[++i];
+        } else if (strcmp(argv[i], "--ce158-rom-high") == 0 && i + 1 < argc) {
+            ce158_opt.rom_high = argv[++i];
         } else if (strcmp(argv[i], "--serial-pty") == 0 && i + 1 < argc) {
             ce158_opt.use_pty = 1;
             ce158_opt.pty_link = argv[++i];

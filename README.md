@@ -124,7 +124,9 @@ The emulator takes these options before the Sail options (`-b`, ...):
 | `--ce155` | `CE155=1` | Plug in the CE-155 RAM module |
 | `--xram` | `XRAM=1` | Extended RAM: 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH (development option) |
 | `--ce158` | `CE158=1` | Plug in the CE-158 (RS-232C). The serial line is a pseudo-terminal |
-| `--ce158-rom FILE` | `CE158_ROM=FILE` | The 16 KB CE-158 ROM image. The default is `../lhconf/rom/ce158/CE-158_ROM_ORIG.bin` |
+| `--ce158-rom-low FILE` | `CE158_ROM_LOW=FILE` | The 8 KB low bank of the CE-158 ROM (PU = 0). The default is `../lhconf/rom/ce158/CE-158_ROM_SPV_RPU_LOW.bin` |
+| `--ce158-rom-high FILE` | `CE158_ROM_HIGH=FILE` | The 8 KB high bank of the CE-158 ROM (PU = 1). The default is `../lhconf/rom/ce158/CE-158_ROM_SPV_SPU_HIGH.bin` |
+| `--ce158-rom FILE` | `CE158_ROM=FILE` | One 16 KB image, low bank then high bank, in place of the two banks. Use it for a patched image such as `../lhconf/rom/ce158-patched-birt-bd6a84a/CE-158_ROM_PJA.bin` |
 | `--serial-pty LINK` | `CE158_LINK=LINK` | Serial line on a pseudo-terminal. `LINK` is a symbolic link to it |
 | `--serial-in FILE` | | Bytes that the CE-158 receives first, before the host link |
 | `--serial-out FILE` | | Write the bytes that the CE-158 sends to FILE (`-` is stdout) |
