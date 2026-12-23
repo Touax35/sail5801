@@ -226,7 +226,7 @@ COLOR 2
 LPRINT "HELLO"
 ```
 
-The paper is drawn in a second window, "CE-150 paper". Press S in that window to save `ce150-paper.svg` and `ce150-paper.png` in the current directory. With `--headless`, use `--printer-svg FILE`. The test of the printer without a window:
+The CE-150 is drawn in a second window, "CE-150", in the colors of the PC-1500 window. The pen stays on one line at the slot of the printer, and only the carriage moves along it. The paper moves under the pen: a feed pushes it out of the slot, a reverse feed pulls it back. The paper is 58 mm wide (290 plotter steps of about 0.2 mm), and ink beyond the edge is not shown. Press S in that window to save `ce150-paper.svg` and `ce150-paper.png` in the current directory. With `--headless`, use `--printer-svg FILE`. The test of the printer without a window:
 
 ```
 build/strict/cpu_sail --headless --turbo --ce150 --printer-svg a.svg \
