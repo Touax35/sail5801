@@ -114,7 +114,7 @@ Optional, off by default:
 - A CE-158 RS-232C and printer interface (`--ce158`, or `make run CE158=1`). See "CE-158" below.
 - A CE-150 color graphic printer (`--ce150`, or `make run CE150=1`). See "CE-150" below.
 
-The LH5810 serial interface, the printer and the battery indicator are not emulated. Of the uPD1990AC clock chip, only its TP output is: a 64 Hz square wave on LH5810 PB5. The ROM counts its edges to measure time. The date and the time are not emulated.
+The LH5810 serial receiver, the printer (except with a CE-150) and the battery indicator are not emulated. With a CE-150 the serial transmitter, the F and G registers and the CL1 clock are (cassette, see "CE-150" below). Of the uPD1990AC clock chip, only its TP output is: a 64 Hz square wave on LH5810 PB5. The ROM counts its edges to measure time. The date and the time are not emulated.
 
 ### Options
 
@@ -127,6 +127,9 @@ The emulator takes these options before the Sail options (`-b`, ...):
 | `--ce150` | `CE150=1` | Plug in the CE-150 (color graphic printer). Not with `--xram` |
 | `--ce150-rom FILE` | `CE150_ROM=FILE` | The 8 KB CE-150 ROM. The default is `../lhconf/rom/ce150/CE-150.ROM` |
 | `--printer-svg FILE` | `CE150_SVG=FILE` | Write the paper as an SVG file at exit |
+| `--tape-in FILE` | | The cassette that `CLOAD` reads: a tape file (`.cmt`) or a sound file (`.wav`, found by its RIFF header) |
+| `--tape-out FILE` | | The cassette that `CSAVE` writes: a `.wav` sound file if the name ends in `.wav`, else a `.cmt` tape file. Written at exit |
+| `--tape-rate N` | | Sample rate of a `.wav` output. The default is 11025 |
 | `--printer-out FILE` | | Write the plotter packets of `pc1500/devices/ce150/doc/CE150_link.md` to FILE (`-` is stdout) |
 | `--ce158` | `CE158=1` | Plug in the CE-158 (RS-232C). The serial line is a pseudo-terminal |
 | `--ce158-rom-low FILE` | `CE158_ROM_LOW=FILE` | The 8 KB low bank of the CE-158 ROM (PU = 0). The default is `../lhconf/rom/ce158/CE-158_ROM_SPV_RPU_LOW.bin` |
@@ -234,9 +237,29 @@ build/strict/cpu_sail --headless --turbo --ce150 --printer-svg a.svg \
 What is modelled, and what is not:
 
 - The ROM, the LH5811 registers, the plotter, the pen up and down, the color, the home sensor, PB6 (battery good) and PB7 (feed key released).
-- Not modelled: the cassette (`CSAVE`, `CLOAD`), because the LH5810 serial block is not in the Sail model. Also not modelled: the interrupt line, the pen change and paper feed mechanics, the battery and the charger.
+- The cassette. See "Cassette" below.
+- Not modelled: the interrupt line, the pen change and paper feed mechanics, the battery and the charger.
 - `make test-ce150` runs four sessions without a window (`LPRINT`, `COLOR 2`, `COLOR 3`, `GRAPH` with `LINE`) and checks the colors and the box of the paper. It takes about 3 minutes and needs the ROMs.
 - Set `CE150_TRACE=1` in the environment to print every access to B000H-BFFFH on stderr.
+
+#### Cassette
+
+`CSAVE` and `CLOAD` work with a CE-150. The CE-150 ROM does both in software, with the serial transmitter of the PC-1500 LH5810:
+
+- `CSAVE` writes each byte to the L register (F006H). The transmitter sends 1 start bit, 8 data bits and 2 stop bits. With F6 set, the output is the tone FX (2.5 kHz) for a 1 and the tone FY (1.25 kHz) for a 0. The model takes the bytes at the L register.
+- `CLOAD` reads the cassette input on PB2 (F00FH bit 2) and times the pulses with the clock input CL1 (bit 7 of F00AH). On the PC-1500 CL1 is tied to the serial clock output CL0. The model makes both: PB2 from the tape, and CL1 as the divided clock that RS4 (F004H) resets.
+- The tape motor is a relay on PA1 (start) and PA2 (stop). The tape moves only while the motor runs, and it does not rewind. Start a new session to read a file again.
+
+The tape file has two levels. The lower level is the tape of bytes, the `.cmt` file: the header `CMT1`, G and F (6 bytes), then 3 bytes for each byte of the tape. These are the number of idle bit times before the byte (16 bit, low byte first) and the byte. The idle times keep the long tone before the first block (about 8 seconds on a CSAVE). The upper level is the sound file, the `.wav` file. This is the format of the Pocket-Tools (`WAV2BIN`, `BIN2WAV`) and of the library of www.pc1500.com. See the page "how to transfer programs to/from a PC". The model reads 8 and 16 bit PCM from 4000 Hz up and uses the first channel. It writes 8 bit mono at 11025 Hz or `--tape-rate`. A sound file that was recorded with a sound card needs a clean signal. A very noisy file may give bytes that the ROM refuses, so use WAV2BIN and BIN2WAV to clean it, as the page says.
+
+```
+build/strict/cpu_sail --headless --turbo --ce150 --tape-out prog.wav \
+  --type '\w\o\w\d\wNEW0\n\w\w\w10 PRINT "HI"\n\w\wCSAVE "X"\n\w\w\w\w\w\w\w\w' \
+  --max-cycles 100000000 -b 0xC000,../lhconf/rom/pc1500/PC-1500.ROM
+make run CE150=1   (add --tape-in FILE.wav to the command line to CLOAD a program)
+```
+
+`make test-ce150-cassette` saves a program to a `.cmt` file and to a `.wav` file, loads each in a new session, and compares the program memory. If `../www.pc1500.com/hanoi.zip` is there, it also loads that sound file. `CE150_TRACE=1` prints the writes to the serial registers and the motor relay.
 
 ### Window
 

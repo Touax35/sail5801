@@ -24,9 +24,10 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
      - PB6 reads 0 (battery good). PB7 reads 1 (paper feed key not pressed).
      - The paper log (segments), an SVG file, and the packet stream of the
        nano link (--printer-out).
+     - The cassette (CSAVE, CLOAD): the relay on PA1 and PA2 here, the rest in
+       ce150_cmt.c (LH5810 serial transmitter, FX and FY tones, CL1 clock,
+       cassette input PB2) and ce150_wav.c (WAV files).
    What is not modelled:
-     - The cassette (CSAVE, CLOAD): it needs the serial block of the LH5810,
-       which the Sail model does not have.
      - The interrupt line, the mechanics of the pen change and the paper feed,
        the battery and the charger. The ROM polls. */
 
@@ -40,6 +41,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 
 #include "cpu_rts.h"
 #include "ce150.h"
+#include "ce150_cmt.h"
 
 #define ROM_SIZE 0x2000u
 #ifndef CE150_ROM_DEFAULT
@@ -70,6 +72,8 @@ static int known_a, known_b;
 static unsigned char pc_q;
 static int outside, peak, half, seen_first;
 static int pen_down;
+static unsigned char pa_pin_q;          /* PA pins before the last write */
+static int remote0;                     /* the relay of the tape motor */
 static unsigned char pb_pin_q;          /* PB0 and PB1 pins before the last write */
 
 /* ---- the paper ---- */
@@ -330,6 +334,8 @@ static void plotter_reset(void)
     pen_down = 0;
     memset(reg, 0, sizeof reg);
     pb_pin_q = pb_pin() & 3;
+    pa_pin_q = pa_pin();
+    remote0 = 0;
 }
 
 /* ---- public ---- */
@@ -345,6 +351,11 @@ int ce150_open(const struct ce150_options *opt)
             fprintf(stderr, "Error: cannot write %s\n", opt->out_file);
             return -1;
         }
+    }
+    {
+        struct cmt_options co = { opt->tape_in, opt->tape_out, opt->tape_rate };
+        if (cmt_open(&co) < 0)
+            return -1;
     }
     plotter_reset();
     return 0;
@@ -387,6 +398,7 @@ int ce150_save_svg(const char *file)
 
 void ce150_close(void)
 {
+    cmt_close();
     pkt_flush();
     if (pkt) {
         fflush(pkt);
@@ -427,6 +439,7 @@ unit ce150_reset_c(uint64_t u)
 {
     (void)u;
     plotter_reset();
+    cmt_reset();
     return UNIT;
 }
 
@@ -485,6 +498,17 @@ unit ce150_write_c(uint64_t addr, uint64_t byte)
     case R_DDB: case R_OPB:
         reg[rs] = v;
         pen_pins();
+        /* The relay is a latching one: a pulse on PA1 starts the tape motor and a pulse
+           on PA2 stops it (OPA = 03H then 01H starts it, 05H then 01H stops it). */
+        {
+            unsigned char a = pa_pin();
+            if ((a & 0x02) && !(pa_pin_q & 0x02))
+                remote0 = 1;
+            else if ((a & 0x04) && !(pa_pin_q & 0x04))
+                remote0 = 0;
+            pa_pin_q = a;
+            cmt_set_remote(remote0);
+        }
         break;
     default:
         reg[rs] = v;

@@ -4,7 +4,7 @@
 
 ### CE-150
 
-- The emulator can plug in a CE-150 color graphic printer: `--ce150`, or `make run CE150=1`. The original ROM runs at A000H-BFFFH (ME0, PV low). The LH5811 is at B000H-BFFFH (ME1). The plotter model is a port of the VHDL in `pc1500/devices/ce150`. `LPRINT`, `COLOR` and `GRAPH` work. The paper is drawn in a second window, and `--printer-svg` writes it as an SVG file. `--printer-out` writes the packets of the nano link. There is no cassette.
+- The emulator can plug in a CE-150 color graphic printer: `--ce150`, or `make run CE150=1`. The original ROM runs at A000H-BFFFH (ME0, PV low). The LH5811 is at B000H-BFFFH (ME1). The plotter model is a port of the VHDL in `pc1500/devices/ce150`. `LPRINT`, `COLOR` and `GRAPH` work. The paper is drawn in a second window, and `--printer-svg` writes it as an SVG file. `--printer-out` writes the packets of the nano link. The cassette works too (`--tape-in`, `--tape-out`, `--tape-rate`): the LH5810 serial transmitter with the FX and FY tones, the CL1 clock and the cassette input PB2 are modelled for the CE-150 ROM. The tape is a `.cmt` file of bytes, or a `.wav` sound file as made by the Pocket-Tools. A real sound file of www.pc1500.com loads.
 
 ### CE-158
 

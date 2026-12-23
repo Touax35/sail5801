@@ -21,6 +21,9 @@ extern "C" {
 struct ce150_options {
     const char *rom;        /* 8 KB ROM image, NULL: the built-in default */
     const char *svg_file;   /* written at exit, NULL: none */
+    const char *tape_in;    /* bytes that CLOAD reads, NULL: none */
+    const char *tape_out;   /* bytes that CSAVE writes, NULL: none */
+    long tape_rate;         /* sample rate of a .wav tape output, 0 = 11025 */
     const char *out_file;   /* plotter packets (pc1500/devices/ce150/doc/CE150_link.md), NULL: none */
 };
 

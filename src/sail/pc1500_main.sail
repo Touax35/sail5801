@@ -119,6 +119,10 @@ $else // not LOG_LEVEL_ALL
                 };
                 if lh5801_ce150() == 0b1 then {
                     ce150_tick_c(get_slice_int(32, c, 0));
+                    if cmt_tick_c(get_slice_int(32, c, 0)) == 0b1 then {
+                        pc1500_io.IF[3] = 0b1; // TD: the transmitter has sent a byte
+                        lh5810_update_int();
+                    };
                 };
                 cont = true;
             };

@@ -31,6 +31,11 @@ val lh5801_ce150 = impure { _: "lh5801_ce150" } : unit -> bits(1)
 val ce150_read_c = impure { _: "ce150_read_c" } : (bits(1), bits(16)) -> bits(8)
 val ce150_write_c = impure { _: "ce150_write_c" } : (bits(16), bits(8)) -> unit
 val ce150_tick_c = impure { _: "ce150_tick_c" } : bits(32) -> unit
+val cmt_write_c = impure { _: "cmt_write_c" } : (bits(4), bits(8)) -> unit
+val cmt_read_c = impure { _: "cmt_read_c" } : bits(4) -> bits(8)
+val cmt_tick_c = impure { _: "cmt_tick_c" } : bits(32) -> bits(1)
+val cmt_cl1_c = impure { _: "cmt_cl1_c" } : unit -> bits(1)
+val cmt_pb2_c = impure { _: "cmt_pb2_c" } : bits(16) -> bits(1)
 val ce150_reset_c = impure { _: "ce150_reset_c" } : unit -> unit
 val display_write_c = impure { _: "display_write_c" } : (bits(16), bits(8)) -> unit
 

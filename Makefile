@@ -100,7 +100,7 @@ GMP_CFLAGS := $(shell pkg-config --cflags gmp 2>/dev/null || echo "-I$$(brew --p
 GMP_LIBS := $(shell pkg-config --libs gmp 2>/dev/null || echo "-L$$(brew --prefix 2>/dev/null)/lib -lgmp")
 
 INCLUDES := $(GMP_CFLAGS) -I$(SAIL_DIR)/lib -Isrc/c -Isrc/ucsim
-LIBS := -lz $(GMP_LIBS)
+LIBS := -lz $(GMP_LIBS) -lm
 
 # Headless parts: no SDL.
 HEADLESS_SRC := src/ucsim/rts_stub.c src/c/cpu_mem.c
@@ -125,7 +125,7 @@ endif
 # Targets
 #==============
 
-.PHONY: all build run list test test-ce150 test-config isa isa-check regress clean distclean help
+.PHONY: all build run list test test-ce150 test-ce150-cassette test-config isa isa-check regress clean distclean help
 
 all: build
 
@@ -144,6 +144,11 @@ list: $(LIST_BIN)
 # the PC-1500 and CE-150 ROMs, so they are not part of make test.
 test-ce150: $(EMU)
 	test/ce150_sessions.sh $(EMU)
+
+# Cassette sessions with a CE-150: CSAVE and CLOAD through a tape file and a
+# sound file (about 6 minutes).
+test-ce150-cassette: $(EMU)
+	test/ce150_cassette.sh $(EMU)
 
 test-config: $(TEST_BIN)
 	@echo "== model tests ($(CFG))"
@@ -212,6 +217,7 @@ help:
 	@echo "  CE155=1                     Plug in a CE-155 8 KB RAM module"
 	@echo "  CE158=1                     Plug in a CE-158 (serial line on a pseudo-terminal, CE158_LINK)"
 	@echo "  test-ce150   BASIC sessions on the CE-150 (needs the ROMs, about 3 minutes)"
+	@echo "  test-ce150-cassette   CSAVE and CLOAD sessions on the CE-150 (about 6 minutes)"
 	@echo "  CE150=1                     Plug in a CE-150 (color printer, paper window, CE150_SVG=file)"
 	@echo "  XRAM=1                      Extended RAM (development option)"
 	@echo "  TURBO=1                     Do not hold the CPU to its 1.3 MHz clock"

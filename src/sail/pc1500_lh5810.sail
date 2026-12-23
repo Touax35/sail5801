@@ -60,6 +60,15 @@ function lh5810_reset() = {
     pc1500_io.INT = 0b0;
 }
 
+// The registers that ce150_cmt.c holds while a CE-150 is plugged in:
+// RS 4 (reset the divider), 6 (L), 7 (F) and 9 (G) are written, 5 (U),
+// 7 and 9 are read.
+function cmt_write_reg(rs : bits(4)) -> bool =
+    (rs == 0b0100) | (rs == 0b0110) | (rs == 0b0111) | (rs == 0b1001)
+
+function cmt_read_reg(rs : bits(4)) -> bool =
+    (rs == 0b0101) | (rs == 0b0111) | (rs == 0b1001)
+
 function lh5810_write(rs, data) = {
     match rs {
         0b1010 => { pc1500_io.MSK = 0x0 @ data[3..0]; lh5810_update_int() }, // MSK register
@@ -72,7 +81,17 @@ function lh5810_write(rs, data) = {
         0b1000 => pc1500_io.OPC = data, // PC port
         0b1111 => pc1500_io.OPB = data, // PB port
         0b1110 => pc1500_io.OPA = data, // PA port
-        _ => mem_write_c(0b1, 0xF00 @ rs, data), // TODO: real registers 
+        _ => {
+            if (lh5801_ce150() == 0b1) & cmt_write_reg(rs) then {
+                // Serial transmitter, G and F: the cassette of the CE-150 (ce150_cmt.c).
+                if rs == 0b0110 then {
+                    pc1500_io.IF[3] = 0b0; // L register: reset TD
+                    lh5810_update_int();
+                };
+                cmt_write_c(rs, data)
+            } else
+                mem_write_c(0b1, 0xF00 @ rs, data) // TODO: real registers
+        }, 
     };
 }
 
@@ -80,7 +99,14 @@ function lh5810_read(rs) = {
     var data : bits(8) = 0xFF; 
     match rs {
         // High nibble: the live inputs CL1, SD1, PB7 and IRQ (CL1, SD1 and IRQ are 0 here).
-        0b1010 => data = 0b00 @ pc1500_io.PB7 @ 0b0 @ pc1500_io.MSK[3..0], // MSK register
+        0b1010 => {
+            if lh5801_ce150() == 0b1 then
+                // With a CE-150: CL1 is the serial clock (CL0 looped back, ce150_cmt.c) and
+                // SD1 is pulled up. The CE-150 ROM times the cassette with them.
+                data = cmt_cl1_c() @ 0b1 @ pc1500_io.PB7 @ 0b0 @ pc1500_io.MSK[3..0]
+            else
+                data = 0b00 @ pc1500_io.PB7 @ 0b0 @ pc1500_io.MSK[3..0]
+        }, // MSK register
         0b1011 => data = 0x0 @ pc1500_io.IF[3..0], // IF register
         0b1100 => data = pc1500_io.DDA, // DDA register, direction of the PA port
         0b1101 => data = pc1500_io.DDB, // DDB register, direction of the PB port
@@ -93,10 +119,19 @@ function lh5810_read(rs) = {
             // PB5 is the TP output of the clock chip when it is an input.
             if pc1500_io.DDB[5] == 0b0 then {
                 data[5] = pc1500_io.TP;
+            };
+            // PB2 is CMT IN, the cassette input, with a CE-150.
+            if (pc1500_io.DDB[2] == 0b0) & (lh5801_ce150() == 0b1) then {
+                data[2] = cmt_pb2_c(cpu.PC);
             }
         },
         0b1110 => data = pc1500_io.OPA, // PA port
-        _ => data = mem_read_c(0b1, 0xF00 @ rs), // TODO: real registers 
+        _ => {
+            if (lh5801_ce150() == 0b1) & cmt_read_reg(rs) then
+                data = cmt_read_c(rs) // U, F, G
+            else
+                data = mem_read_c(0b1, 0xF00 @ rs) // TODO: real registers
+        },
     };
     data;
 }

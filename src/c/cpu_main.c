@@ -378,6 +378,9 @@ int emulator_thread(void *arg)
      --ce150-rom FILE  the 8 KB CE-150 ROM (default: lhconf/rom/ce150/CE-150.ROM)
      --printer-svg FILE  write the paper of the CE-150 as SVG at exit
      --printer-out FILE  write the plotter packets of the CE-150 (CE150_link.md)
+     --tape-in FILE    the CE-150 cassette that CLOAD reads: a tape file (.cmt) or a sound file (.wav)
+     --tape-out FILE   the CE-150 cassette that CSAVE writes: a .cmt tape file, or a .wav sound file
+     --tape-rate N     sample rate of a .wav tape output (default 11025)
      --type TEXT       type TEXT on the keyboard (\n ENTER, \o ON, \d DEL, \1-\6 F1-F6, \w wait,
                        \s start the --serial-in bytes)
      --headless        no window: run until --max-cycles or SIGINT
@@ -425,6 +428,12 @@ static int take_host_options(int argc, char *argv[])
             ce150_on = 1;
         } else if (strcmp(argv[i], "--ce150-rom") == 0 && i + 1 < argc) {
             ce150_opt.rom = argv[++i];
+        } else if (strcmp(argv[i], "--tape-in") == 0 && i + 1 < argc) {
+            ce150_opt.tape_in = argv[++i];
+        } else if (strcmp(argv[i], "--tape-rate") == 0 && i + 1 < argc) {
+            ce150_opt.tape_rate = strtol(argv[++i], NULL, 0);
+        } else if (strcmp(argv[i], "--tape-out") == 0 && i + 1 < argc) {
+            ce150_opt.tape_out = argv[++i];
         } else if (strcmp(argv[i], "--printer-svg") == 0 && i + 1 < argc) {
             ce150_opt.svg_file = argv[++i];
         } else if (strcmp(argv[i], "--printer-out") == 0 && i + 1 < argc) {
@@ -502,7 +511,7 @@ int main(int argc, char *argv[])
         if (ce150_open(&ce150_opt) < 0)
             return 1;
         lh5801_set_ce150(1);
-    } else if (ce150_opt.rom || ce150_opt.svg_file || ce150_opt.out_file) {
+    } else if (ce150_opt.rom || ce150_opt.tape_in || ce150_opt.tape_out || ce150_opt.tape_rate || ce150_opt.svg_file || ce150_opt.out_file) {
         fprintf(stderr, "The --ce150-rom and --printer options need --ce150\n");
         return 1;
     }
