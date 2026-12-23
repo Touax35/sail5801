@@ -41,14 +41,14 @@ struct ce150_seg {
 
 #define CE150_PAPER_WIDTH 1024
 
-/* The real paper (Sharp service manual DPG 1301, section 2): a 58 mm roll,
-   0.2 mm per step on both axes, a plotting range of 216 steps (43.2 mm) with
-   5 mm of blank paper on the left and 9.8 mm on the right. So the paper is
-   290 steps wide. The ROM keeps the pen between X 45 and X 261 of the
-   carriage, so the left edge of the paper is at carriage X 20 (45 - 25 steps).
-   Ink outside the paper is not shown and not saved. */
-#define CE150_PAPER_STEPS 290
-#define CE150_PAPER_X0    20
+/* The real paper (Sharp service manual DPG 1301, section 2) is a 58 mm roll
+   with 0.2 mm per step on both axes and a plotting range of 216 steps
+   (43.2 mm). The ROM keeps the pen between X 45 and X 261 of the carriage.
+   The paper that is shown and saved is the plotting range with a margin of one
+   character (12 steps) on each side: 240 steps from carriage X 33.
+   Ink outside it is not shown and not saved. */
+#define CE150_PAPER_STEPS 240
+#define CE150_PAPER_X0    33
 /* The printer takes back at most 10 cm of paper (CE-150 manual, GLCURSOR and
    LF): 500 steps. The paper y of the pen can go that far above its first
    position. */
@@ -60,6 +60,11 @@ int ce150_open(const struct ce150_options *opt);
 /* Writes the SVG file and the packet file, if asked. Safe to call twice. */
 void ce150_close(void);
 
+/* The paper from row ymin, h rows high, as an SVG document of wpx x hpx
+   pixels. The caller frees the string. Safe to call from another thread. */
+char *ce150_paper_svg(int ymin, int h, int wpx, int hpx);
+/* The rows from the first position of the pen that have ink or the pen. */
+void ce150_paper_extent(int *ymin, int *ymax);
 /* Copies up to max segments, starting at segment number from, to out.
    Returns the number copied. *px, *py and *pen get the pen state. Safe to
    call from another thread. */

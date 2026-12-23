@@ -27,7 +27,7 @@ Each combination of options has its own directory in `build/`: `build/strict`, `
 
 - Sail: `opam install sail`, and the z3 SMT solver that Sail calls
 - GMP: `brew install gmp`, or `apt-get install libgmp-dev`
-- SDL3, for the emulator only: `brew install sdl3`
+- SDL3 and librsvg, for the emulator only: `brew install sdl3 librsvg`
 
 [PREREQUISITES.md](PREREQUISITES.md) has the full list. It gives the versions, which targets need what, the run-time font of the emulator, and install commands for macOS and Debian/Ubuntu.
 
@@ -230,7 +230,7 @@ COLOR 2
 LPRINT "HELLO"
 ```
 
-The CE-150 is drawn in a second window, "CE-150", in the colors of the PC-1500 window. The pen stays on one line at the slot of the printer, and only the carriage moves along it. The paper moves under the pen: a feed pushes it out of the slot, a reverse feed pulls it back. The BASIC command `LF n` feeds n lines, and `LF -n` pulls the paper back. The FEED key only feeds forward. The paper is 58 mm wide (290 plotter steps of 0.2 mm, as in the Sharp service manual). The ROM keeps the pen in a range of 216 steps (43.2 mm, 36 characters of the smallest size), with 5 mm of blank paper on the left and 9.8 mm on the right. The paper can go back by 10 cm (500 steps), as on the real printer. Ink beyond the edge is not shown. Press S in that window to save `ce150-paper.svg` and `ce150-paper.png` in the current directory. With `--headless`, use `--printer-svg FILE`. The test of the printer without a window:
+The CE-150 is drawn in a second window, "CE-150", in the colors of the PC-1500 window. The pen stays on one line at the slot of the printer, and only the carriage moves along it. The paper moves under the pen: a feed pushes it out of the slot, a reverse feed pulls it back. The BASIC command `LF n` feeds n lines, and `LF -n` pulls the paper back. The FEED key only feeds forward. The ROM keeps the pen in a range of 216 steps of 0.2 mm (43.2 mm, 36 characters of the smallest size). The window and the files show this range with a margin of one character (12 steps) on each side, so less than the 58 mm roll of the real printer. The paper is an SVG drawing that librsvg renders, with the ink colors and the line width of printouts of a real CE-150. The paper can go back by 10 cm (500 steps), as on the real printer. Ink beyond the edge is not shown. Press S in that window to save `ce150-paper.svg` and `ce150-paper.png` in the current directory. With `--headless`, use `--printer-svg FILE`. The test of the printer without a window:
 
 ```
 build/strict/cpu_sail --headless --turbo --ce150 --printer-svg a.svg \

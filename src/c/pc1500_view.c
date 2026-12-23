@@ -73,16 +73,24 @@ static void lcd_frame(SDL_Renderer *renderer)
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
 }
 
+/* The distance of two dots in pixels: the whole number if it is within 2%. */
+static float lcd_pitch(float exact)
+{
+    float whole = SDL_roundf(exact);
+    return whole >= 1 && SDL_fabsf(whole - exact) <= 0.02f * exact ? whole : exact;
+}
+
 /* The display RAM holds the 156 columns in two halves of 78. Column j of
    a half uses two bytes: the low nibbles give rows 0-3 of the left half,
    the high nibbles give rows 0-3 of the right half; the second byte gives
    rows 4-7. Row 7 is not on the glass. */
 static void lcd_dots(SDL_Renderer *renderer, const uint64_t *display)
 {
-    /* Dots on whole output pixels: one pitch and one dot size for the
-       whole matrix, rounded from the photo's, so that every dot and
-       every gap is the same. The matrix keeps its centre. Drawn in
-       output pixels, with the logical presentation off. */
+    /* Dots on whole output pixels, drawn in output pixels with the logical
+       presentation off. When the photo's pitch is near a whole number, one
+       pitch for the whole matrix makes every gap the same. Else the pitch
+       keeps its fraction, so that the matrix keeps its size and stays on
+       the glass in a small window. The matrix keeps its centre. */
     int lw, lh;
     SDL_RendererLogicalPresentation mode;
     SDL_FRect area;
@@ -94,12 +102,12 @@ static void lcd_dots(SDL_Renderer *renderer, const uint64_t *display)
         ay = area.y;
     }
     float k = lcd_k * pxs;                     /* LCD units to pixels */
-    int pitch_x = SDL_max(1, (int)SDL_lroundf(DOT_DX * k));
-    int pitch_y = SDL_max(1, (int)SDL_lroundf(DOT_DY * k));
+    float pitch_x = lcd_pitch(DOT_DX * k);
+    float pitch_y = lcd_pitch(DOT_DY * k);
     int dot_w = SDL_max(1, (int)SDL_lroundf(DOT_W * k));
     int dot_h = SDL_max(1, (int)SDL_lroundf(DOT_H * k));
-    if (pitch_x > 1) dot_w = SDL_min(dot_w, pitch_x - 1);
-    if (pitch_y > 1) dot_h = SDL_min(dot_h, pitch_y - 1);
+    if (pitch_x >= 2) dot_w = SDL_min(dot_w, (int)pitch_x - 1);
+    if (pitch_y >= 2) dot_h = SDL_min(dot_h, (int)pitch_y - 1);
 
     /* Centre of the matrix: between columns 0 and 155, on row 3. */
     float cx = ax + (lcd_ox + (DOT_X0 + 155 * DOT_DX / 2) * lcd_k) * pxs;
@@ -118,7 +126,8 @@ static void lcd_dots(SDL_Renderer *renderer, const uint64_t *display)
                 int row = (bit % 4) + 4 * b;
                 if (row == 7 || !((display[base + b] >> bit) & 1))
                     continue;
-                SDL_FRect dot = { (float)(x0 + col * pitch_x), (float)(y0 + row * pitch_y),
+                SDL_FRect dot = { (float)(x0 + SDL_lroundf(col * pitch_x)),
+                                  (float)(y0 + SDL_lroundf(row * pitch_y)),
                                   (float)dot_w, (float)dot_h };
                 SDL_RenderFillRect(renderer, &dot);
             }

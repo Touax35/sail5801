@@ -96,6 +96,9 @@ CFLAGS += -Wno-switch
 
 SDL_CFLAGS := $(shell pkg-config --cflags sdl3 2>/dev/null)
 SDL_LIBS := $(shell pkg-config --libs sdl3 2>/dev/null)
+# The paper window of the CE-150 renders SVG with librsvg.
+SVG_CFLAGS := $(shell pkg-config --cflags librsvg-2.0 cairo 2>/dev/null)
+SVG_LIBS := $(shell pkg-config --libs librsvg-2.0 cairo 2>/dev/null)
 GMP_CFLAGS := $(shell pkg-config --cflags gmp 2>/dev/null || echo "-I$$(brew --prefix 2>/dev/null)/include")
 GMP_LIBS := $(shell pkg-config --libs gmp 2>/dev/null || echo "-L$$(brew --prefix 2>/dev/null)/lib -lgmp")
 
@@ -241,7 +244,7 @@ $(B)/emu/cpu_sail.c: $(SAIL_SOURCES) Makefile model.mk
 	SAIL_DIR=$(SAIL_DIR) $(SAIL) $(SAIL_FLAGS) -o $(B)/emu/cpu_sail src/sail/pc1500.sail
 
 $(EMU): $(B)/emu/cpu_sail.c $(wildcard src/c/*.c) $(HEADERS)
-	$(CC) $(CFLAGS) $(C_DEFINES) $(INCLUDES) $(SDL_CFLAGS) -I$(B)/emu $(B)/emu/cpu_sail.c src/c/*.c $(SAIL_LIB_SRC) $(SDL_LIBS) $(LIBS) -o $@
+	$(CC) $(CFLAGS) $(C_DEFINES) $(INCLUDES) $(SDL_CFLAGS) $(SVG_CFLAGS) -I$(B)/emu $(B)/emu/cpu_sail.c src/c/*.c $(SAIL_LIB_SRC) $(SDL_LIBS) $(SVG_LIBS) $(LIBS) -o $@
 
 # Model for the tests: the same Sail options as uCsim (prefix lh_).
 $(B)/model/cpu_sail.c: $(SAIL_SOURCES) Makefile model.mk

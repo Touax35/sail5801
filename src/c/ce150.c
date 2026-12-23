@@ -41,6 +41,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #define _XOPEN_SOURCE 600
 #define _DEFAULT_SOURCE
 #include <pthread.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -385,50 +386,104 @@ int ce150_open(const struct ce150_options *opt)
     return 0;
 }
 
+/* The ink of the ball pens on paper, lighter and grayer than the pure colors,
+   and the width of a line in steps (0.24 mm): as on printouts of a CE-150.
+   nano_paper of the nano board has the same values. */
+static const char *const INK[4] = { "#34343e", "#3a4c8c", "#2c7358", "#ae4652" };
+#define PAPER_COLOR "#efeeea"
+#define LINE_W      1.2
+
+typedef struct { char *s; size_t n, cap; } str_t;
+
+static void add(str_t *t, const char *fmt, ...)
+{
+    for (;;) {
+        va_list ap;
+        va_start(ap, fmt);
+        int k = vsnprintf(t->s + t->n, t->cap - t->n, fmt, ap);
+        va_end(ap);
+        if ((size_t)k < t->cap - t->n) {
+            t->n += k;
+            return;
+        }
+        t->cap = t->cap * 2 + k + 1;
+        t->s = realloc(t->s, t->cap);
+        if (!t->s) {
+            fprintf(stderr, "Error: out of memory for the CE-150 paper\n");
+            exit(1);
+        }
+    }
+}
+
+void ce150_paper_extent(int *ymin, int *ymax)
+{
+    pthread_mutex_lock(&paper_lock);
+    close_seg();
+    *ymin = 0;
+    *ymax = py;
+    if (py < *ymin)
+        *ymin = py;
+    for (size_t i = 0; i < nseg; i++) {
+        int lo = segs[i].y0 < segs[i].y1 ? segs[i].y0 : segs[i].y1;
+        int hi = segs[i].y0 < segs[i].y1 ? segs[i].y1 : segs[i].y0;
+        if (lo < *ymin)
+            *ymin = lo;
+        if (hi > *ymax)
+            *ymax = hi;
+    }
+    pthread_mutex_unlock(&paper_lock);
+}
+
+char *ce150_paper_svg(int ymin, int h, int wpx, int hpx)
+{
+    str_t t = { NULL, 0, 0 };
+    add(&t, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" viewBox=\"%d %d %d %d\" preserveAspectRatio=\"none\">\n"
+            "<rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\" fill=\"%s\"/>\n",
+        wpx, hpx, CE150_PAPER_X0, ymin, CE150_PAPER_STEPS, h,
+        CE150_PAPER_X0, ymin, CE150_PAPER_STEPS, h, PAPER_COLOR);
+    pthread_mutex_lock(&paper_lock);
+    close_seg();
+    add(&t, "<!-- pen %d %d, %s -->\n", px, py, pen_down ? "down" : "up");
+    for (int c = 0; c < 4; c++) {
+        int any = 0, ex = 0, ey = 0;        /* ex, ey: end of the last line */
+        for (size_t i = 0; i < nseg; i++) {
+            struct ce150_seg g = segs[i];
+            if (g.color != c || (g.y0 < ymin - 2 && g.y1 < ymin - 2)
+                || (g.y0 > ymin + h + 2 && g.y1 > ymin + h + 2))
+                continue;
+            if (!any)
+                add(&t, "<path fill=\"none\" stroke=\"%s\" stroke-width=\"%g\" stroke-linecap=\"round\" "
+                        "stroke-linejoin=\"round\" d=\"", INK[c], LINE_W);
+            if (!any || g.x0 != ex || g.y0 != ey)
+                add(&t, "M%d %d", g.x0, g.y0);
+            add(&t, "L%d %d", g.x1, g.y1);
+            any = 1;
+            ex = g.x1;
+            ey = g.y1;
+        }
+        if (any)
+            add(&t, "\"/>\n");
+    }
+    pthread_mutex_unlock(&paper_lock);
+    add(&t, "</svg>\n");
+    return t.s;
+}
+
 int ce150_save_svg(const char *file)
 {
-    static const char *const cname[4] = { "#000000", "#1030d0", "#109030", "#d02020" };
     FILE *o = fopen(file, "w");
-    int h, ymin, ymax;
+    int ymin, ymax, h;
+    char *s;
     if (!o) {
         fprintf(stderr, "Error: cannot write %s\n", file);
         return -1;
     }
-    pthread_mutex_lock(&paper_lock);
-    close_seg();
     /* the sheet covers all the ink and the pen */
-    ymin = 0;
-    ymax = py;
-    for (size_t i = 0; i < nseg; i++) {
-        int lo = segs[i].y0 < segs[i].y1 ? segs[i].y0 : segs[i].y1;
-        int hi = segs[i].y0 < segs[i].y1 ? segs[i].y1 : segs[i].y0;
-        if (lo < ymin)
-            ymin = lo;
-        if (hi > ymax)
-            ymax = hi;
-    }
+    ce150_paper_extent(&ymin, &ymax);
     h = ymax + 16 - ymin;
-    fprintf(o, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" viewBox=\"%d %d %d %d\">\n"
-               "<rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\" fill=\"#fffff0\"/>\n",
-            CE150_PAPER_STEPS, h, CE150_PAPER_X0, ymin, CE150_PAPER_STEPS, h,
-            CE150_PAPER_X0, ymin, CE150_PAPER_STEPS, h);
-    fprintf(o, "<!-- pen %d %d, %s -->\n", px, py, pen_down ? "down" : "up");
-    for (int c = 0; c < 4; c++) {
-        int any = 0;
-        for (size_t i = 0; i < nseg; i++) {
-            if (segs[i].color != c)
-                continue;
-            if (!any) {
-                fprintf(o, "<path fill=\"none\" stroke=\"%s\" stroke-width=\"1\" stroke-linecap=\"round\" d=\"", cname[c]);
-                any = 1;
-            }
-            fprintf(o, "M%d %dL%d %d", segs[i].x0, segs[i].y0, segs[i].x1, segs[i].y1);
-        }
-        if (any)
-            fprintf(o, "\"/>\n");
-    }
-    fprintf(o, "</svg>\n");
-    pthread_mutex_unlock(&paper_lock);
+    s = ce150_paper_svg(ymin, h, CE150_PAPER_STEPS * 4, h * 4);
+    fputs(s, o);
+    free(s);
     fclose(o);
     return 0;
 }

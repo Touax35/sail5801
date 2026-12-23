@@ -32,6 +32,7 @@ zlib is not needed. The Makefile links `-lz`, but no source and no file of the S
 | Dependency | Tested version | Used for |
 |---|---|---|
 | SDL3 | 3.4.20 | Window, rendering, events, threads, timing |
+| librsvg and cairo | 2.63.4, 1.18.6 | The paper of the CE-150 (SVG) |
 | A PC-1500 ROM | — | `../lhconf/rom/pc1500/PC-1500.ROM` (the sibling repository `lhconf`), or `ROM_FILE=path` |
 | A TrueType font, found at run time | — | Labels of the keyboard picture. See below. |
 
@@ -61,7 +62,7 @@ If it finds none, the labels fall back to SDL's built-in debug text.
 
 ```sh
 xcode-select --install                 # cc, make
-brew install opam gmp z3 pkg-config sdl3
+brew install opam gmp z3 pkg-config sdl3 librsvg
 opam init                              # once
 opam switch create 5.1.0               # or any switch with a recent OCaml
 eval $(opam env)
@@ -75,6 +76,7 @@ sudo apt-get install build-essential pkg-config libgmp-dev z3 opam
 opam init && eval $(opam env)
 opam install sail
 sudo apt-get install libsdl3-dev       # emulator only. If your system has no package, build SDL3 from source
+sudo apt-get install librsvg2-dev      # emulator only
 sudo apt-get install fonts-liberation  # emulator labels
 ```
 
