@@ -235,6 +235,7 @@ What is modelled, and what is not:
 
 - The ROM, the LH5811 registers, the plotter, the pen up and down, the color, the home sensor, PB6 (battery good) and PB7 (feed key released).
 - Not modelled: the cassette (`CSAVE`, `CLOAD`), because the LH5810 serial block is not in the Sail model. Also not modelled: the interrupt line, the pen change and paper feed mechanics, the battery and the charger.
+- `make test-ce150` runs four sessions without a window (`LPRINT`, `COLOR 2`, `COLOR 3`, `GRAPH` with `LINE`) and checks the colors and the box of the paper. It takes about 3 minutes and needs the ROMs.
 - Set `CE150_TRACE=1` in the environment to print every access to B000H-BFFFH on stderr.
 
 ### Window
