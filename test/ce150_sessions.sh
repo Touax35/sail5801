@@ -57,4 +57,7 @@ session lprint_a "${COLD}LPRINT \"A\"\\n$WAIT" 60000000 "#000000 45 88 53 100"
 session color2 "${COLD}COLOR 2\\nLPRINT \"HI\"\\n$WAIT" 120000000 "#109030 45 88 63 100"
 session color3 "${COLD}COLOR 3\\nLPRINT \"HELLO\"\\n$WAIT" 120000000 "#d02020 45 88 101 100"
 session graph_line "${COLD}GRAPH\\nLINE (0,0)-(100,0)-(100,-60)-(0,-60)-(0,0)\\nLINE (0,0)-(100,-60)\\nTEXT\\n$WAIT$WAIT" 200000000 "#000000 45 100 145 160"
+# LF n feeds the paper by n lines, LF -n pulls it back (reverse feed): the second A is below or above the first.
+session lf_forward "${COLD}LPRINT \"A\"\\nLF 2\\nLPRINT \"A\"\\n$WAIT$WAIT" 200000000 "#000000 45 88 53 160"
+session lf_back "${COLD}LPRINT \"A\"\\nLF -2\\nLPRINT \"A\"\\n$WAIT$WAIT" 200000000 "#000000 45 68 53 100"
 exit $fail

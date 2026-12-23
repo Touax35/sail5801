@@ -216,7 +216,7 @@ help:
 	@echo "Emulator (make run) options:"
 	@echo "  CE155=1                     Plug in a CE-155 8 KB RAM module"
 	@echo "  CE158=1                     Plug in a CE-158 (serial line on a pseudo-terminal, CE158_LINK)"
-	@echo "  test-ce150   BASIC sessions on the CE-150 (needs the ROMs, about 3 minutes)"
+	@echo "  test-ce150   BASIC sessions on the CE-150 (needs the ROMs, about 5 minutes)"
 	@echo "  test-ce150-cassette   CSAVE and CLOAD sessions on the CE-150 (about 6 minutes)"
 	@echo "  CE150=1                     Plug in a CE-150 (color printer, paper window, CE150_SVG=file)"
 	@echo "  XRAM=1                      Extended RAM (development option)"

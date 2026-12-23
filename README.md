@@ -230,7 +230,7 @@ COLOR 2
 LPRINT "HELLO"
 ```
 
-The CE-150 is drawn in a second window, "CE-150", in the colors of the PC-1500 window. The pen stays on one line at the slot of the printer, and only the carriage moves along it. The paper moves under the pen: a feed pushes it out of the slot, a reverse feed pulls it back. The paper is 58 mm wide (290 plotter steps of 0.2 mm, as in the Sharp service manual). The ROM keeps the pen in a range of 216 steps (43.2 mm, 36 characters of the smallest size), with 5 mm of blank paper on the left and 9.8 mm on the right. The paper can go back by 10 cm (500 steps), as on the real printer. Ink beyond the edge is not shown. Press S in that window to save `ce150-paper.svg` and `ce150-paper.png` in the current directory. With `--headless`, use `--printer-svg FILE`. The test of the printer without a window:
+The CE-150 is drawn in a second window, "CE-150", in the colors of the PC-1500 window. The pen stays on one line at the slot of the printer, and only the carriage moves along it. The paper moves under the pen: a feed pushes it out of the slot, a reverse feed pulls it back. The BASIC command `LF n` feeds n lines, and `LF -n` pulls the paper back. The FEED key only feeds forward. The paper is 58 mm wide (290 plotter steps of 0.2 mm, as in the Sharp service manual). The ROM keeps the pen in a range of 216 steps (43.2 mm, 36 characters of the smallest size), with 5 mm of blank paper on the left and 9.8 mm on the right. The paper can go back by 10 cm (500 steps), as on the real printer. Ink beyond the edge is not shown. Press S in that window to save `ce150-paper.svg` and `ce150-paper.png` in the current directory. With `--headless`, use `--printer-svg FILE`. The test of the printer without a window:
 
 ```
 build/strict/cpu_sail --headless --turbo --ce150 --printer-svg a.svg \
@@ -247,7 +247,7 @@ What is modelled, and what is not:
   - The REMOTE switch is OFF or ON. When it is OFF, the PC-1500 does not control the relay of the tape recorder, so the tape runs for the data as if you played it by hand.
 - The cassette. See "Cassette" below.
 - Not modelled: the pen change and paper feed mechanics (the ROM drives the motors), the battery and the charger.
-- `make test-ce150` runs four sessions without a window (`LPRINT`, `COLOR 2`, `COLOR 3`, `GRAPH` with `LINE`) and checks the colors and the box of the paper. It takes about 3 minutes and needs the ROMs.
+- `make test-ce150` runs six sessions without a window (`LPRINT`, `COLOR 2`, `COLOR 3`, `GRAPH` with `LINE`, `LF 2` and `LF -2`) and checks the colors and the box of the paper. It takes about 3 minutes and needs the ROMs.
 - Set `CE150_TRACE=1` in the environment to print every access to B000H-BFFFH on stderr.
 
 #### Cassette
