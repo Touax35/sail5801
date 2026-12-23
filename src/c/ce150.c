@@ -373,9 +373,9 @@ int ce150_save_svg(const char *file)
     pthread_mutex_lock(&paper_lock);
     close_seg();
     h = py + 16;
-    fprintf(o, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" viewBox=\"0 0 %d %d\">\n"
+    fprintf(o, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" viewBox=\"%d 0 %d %d\">\n"
                "<rect width=\"100%%\" height=\"100%%\" fill=\"#fffff0\"/>\n",
-            CE150_PAPER_STEPS, h, CE150_PAPER_STEPS, h);
+            CE150_PAPER_STEPS, h, CE150_PAPER_X0, CE150_PAPER_STEPS, h);
     for (int c = 0; c < 4; c++) {
         int any = 0;
         for (size_t i = 0; i < nseg; i++) {

@@ -18,7 +18,8 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
    back. Only the carriage moves along the line. Logical units. */
 #define VIEW_W   640
 #define VIEW_H   600
-#define SCALE    2                      /* logical units per plotter step (0.2 mm) */
+#define SCALE    2                      /* logical units per plotter step (0.222 mm) */
+#define X0       CE150_PAPER_X0         /* carriage X of the left edge of the paper */
 #define PAPER_W  CE150_PAPER_STEPS
 #define PAPER_X  ((VIEW_W - PAPER_W * SCALE) / 2)
 #define SLOT_Y   330                    /* the pen line, where the paper leaves the printer */
@@ -71,6 +72,7 @@ static void grow(int h)
 
 static void plot(int x, int y, Uint32 c)
 {
+    x -= X0;
     if (x < 0 || x >= PAPER_W || y < 0)
         return;
     grow(y + 1);
@@ -138,14 +140,14 @@ static void ink(Uint32 argb)
 static void housing(void)
 {
     SDL_FRect pen_rect;
-    float cx = PAPER_X + (pen_x + 0.5f) * SCALE;
+    float cx = PAPER_X + (pen_x - X0 + 0.5f) * SCALE;
     fill(0, SLOT_Y, VIEW_W, VIEW_H - SLOT_Y, kPanel);
     fill(0, SLOT_Y, VIEW_W, 4, kCaseEdge);
     fill(0, SLOT_Y + 4, VIEW_W, 2, kPanelTop);
     /* roller window: the platen, the rod, the carriage */
-    fill(PAPER_X, SLOT_Y + 14, PAPER_W * SCALE, 62, kCaseEdge);
-    fill(PAPER_X, SLOT_Y + 20, PAPER_W * SCALE, 10, kGlass);
-    fill(PAPER_X, SLOT_Y + 44, PAPER_W * SCALE, 3, kDivider);
+    fill(8, SLOT_Y + 14, VIEW_W - 16, 62, kCaseEdge);
+    fill(8, SLOT_Y + 20, VIEW_W - 16, 10, kGlass);
+    fill(8, SLOT_Y + 44, VIEW_W - 16, 3, kDivider);
     fill(cx - 12, SLOT_Y + 32, 24, 36, kDivider);
     fill(cx - 8, SLOT_Y + 36, 16, 28, kCase);
     /* the pen: its tip is on the pen line */
@@ -164,12 +166,12 @@ static void housing(void)
     fill(PAPER_X + 20, SLOT_Y + 214, 150, 14, kCaseEdge);
     fill(PAPER_X + 20, SLOT_Y + 214, 70, 14, kLegend);
     font_draw_centred(renderer, FONT_PLAIN, PAPER_X + 95, SLOT_Y + 246, 7, "OPEN", kLegend);
+    fill(PAPER_X + 190, SLOT_Y + 208, 36, 24, kDivider);
+    fill(PAPER_X + 198, SLOT_Y + 214, 20, 14, kLegend);
+    font_draw_centred(renderer, FONT_PLAIN, PAPER_X + 208, SLOT_Y + 246, 7, "REMOTE", kLegend);
     fill(PAPER_X + 250, SLOT_Y + 208, 36, 24, kDivider);
-    fill(PAPER_X + 258, SLOT_Y + 214, 20, 14, kLegend);
-    font_draw_centred(renderer, FONT_PLAIN, PAPER_X + 268, SLOT_Y + 246, 7, "REMOTE", kLegend);
-    fill(PAPER_X + 310, SLOT_Y + 208, 36, 24, kDivider);
-    fill(PAPER_X + 326, SLOT_Y + 214, 14, 14, kLegend);
-    font_draw_centred(renderer, FONT_PLAIN, PAPER_X + 328, SLOT_Y + 246, 7, "PRINT", kLegend);
+    fill(PAPER_X + 266, SLOT_Y + 214, 14, 14, kLegend);
+    font_draw_centred(renderer, FONT_PLAIN, PAPER_X + 268, SLOT_Y + 246, 7, "PRINT", kLegend);
     font_draw(renderer, FONT_BOLD, PAPER_X + PAPER_W * SCALE - 20, SLOT_Y + 208, 11, ALIGN_RIGHT, "CE-150", kLegend);
     font_draw(renderer, FONT_PLAIN, PAPER_X + PAPER_W * SCALE - 20, SLOT_Y + 232, 7, ALIGN_RIGHT,
               "PRINTER AND CASSETTE INTERFACE", kLegend);
@@ -190,8 +192,6 @@ void ce150_view_draw(void)
         drawn += n;
         dirty = 1;
     }
-    if (pen_x >= PAPER_W)
-        pen_x = PAPER_W - 1;
     grow(pen_y + 1);
     if (dirty && texture) {
         SDL_DestroyTexture(texture);

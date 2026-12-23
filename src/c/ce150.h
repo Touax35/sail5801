@@ -35,10 +35,14 @@ struct ce150_seg {
 
 #define CE150_PAPER_WIDTH 1024
 
-/* The real paper: a 58 mm roll. The plotter step is about 0.2 mm, so the
-   paper is 290 steps wide. The pen can go farther in the model, but ink
-   beyond the paper edge is not shown and not saved. */
-#define CE150_PAPER_STEPS 290
+/* The real paper is a 58 mm roll and the plotter prints 48 mm. The ROM
+   limits the pen to 216 steps (X 45 to 261 of the carriage, 18 characters of
+   12 steps), so a step is 48/216 = 0.222 mm and the paper is 261 steps wide.
+   The print area is centered: 22 or 23 steps of blank paper on each side.
+   CE150_PAPER_X0 is the carriage X of the left edge of the paper. Ink outside
+   the paper is not shown and not saved. */
+#define CE150_PAPER_STEPS 261
+#define CE150_PAPER_X0    23
 
 /* Loads the ROM and opens the outputs. Returns 0, or -1 with a message on
    stderr. */
