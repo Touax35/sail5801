@@ -52,7 +52,7 @@ make help
 |---|---|
 | `src/sail/` | The Sail model, in three parts. The LH5801: `cpu_*.sail` (`cpu_core_h.sail` and `cpu_core.sail` list them. `cpu_model.sail` has the functions that C hosts call). The buses: `bus_flat.sail`, and the PC-1500 in `pc1500_*.sail` (address decoder, LH5810, display, ALL RESET, run loop). The top files: `lh5801.sail` (LH5801 on the flat bus), `pc1500.sail` (the emulator), `list.sail` (the instruction table). |
 | `model.mk` | The top file and the `--c-preserve` list of the flat-bus model, read by this Makefile and by uCsim's `Makefile.in`. |
-| `src/c/` | The SDL3 PC-1500 emulator: The files are:<br>`cpu_main.c`: window, events, host key mapping, and the host options (`--ce155`, `--ce158`, `--xram`, `--turbo`, `--load`, `--headless`, `--type`).<br>`ce158.c`: the CE-158 ROM, UART and serial link.<br>`pc1500_view.c`: drawing of the display and the keyboard.<br>`pc1500_font.c`: TrueType text, with the vendored `stb_truetype.h` (public domain or MIT).<br>`pc1500_keys.c`: key matrix, tap queue, ON and ALL RESET.<br>`cpu_rts.c`: hooks between the model and the emulator. |
+| `src/c/` | The SDL3 PC-1500 emulator: The files are:<br>`cpu_main.c`: window, events, host key mapping, and the host options (`--ce155`, `--ce158`, `--xram`, `--turbo`, `--load`, `--headless`, `--type`).<br>`ce158.c`: the CE-158 ROM, UART and serial link.<br>`ce150.c`, `ce150_view.c`: the CE-150 ROM, LH5811, plotter model and paper window.<br>`pc1500_view.c`: drawing of the display and the keyboard.<br>`pc1500_font.c`: TrueType text, with the vendored `stb_truetype.h` (public domain or MIT).<br>`pc1500_keys.c`: key matrix, tap queue, ON and ALL RESET.<br>`cpu_rts.c`: hooks between the model and the emulator. |
 | `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`), and the stubs of the emulator's host functions (`rts_stub.c`). uCsim and the tests use it. See [uCsim interface](#ucsim-interface). |
 | `doc/` | The instruction descriptions of the Sharp manual, transcribed. |
 | `ISA/` | The instruction tables: `lh5801.csv` (strict) and `lh5801v.csv` (`V_REGISTER=1`). |
@@ -112,6 +112,7 @@ Optional, off by default:
 - Extended RAM (`--xram`, or `make run XRAM=1`). This is a development option, not a real module. It puts RAM in the open-bus ME0 areas 0000H-3FFFH, 4800H-6FFFH (S1 to S5) and 8000H-BFFFH. RAM then runs from 0000H to 6FFFH, plus 16 KB at 8000H. `forth/forthsh` (`make sail`) uses it.
 
 - A CE-158 RS-232C and printer interface (`--ce158`, or `make run CE158=1`). See "CE-158" below.
+- A CE-150 color graphic printer (`--ce150`, or `make run CE150=1`). See "CE-150" below.
 
 The LH5810 serial interface, the printer and the battery indicator are not emulated. Of the uPD1990AC clock chip, only its TP output is: a 64 Hz square wave on LH5810 PB5. The ROM counts its edges to measure time. The date and the time are not emulated.
 
@@ -123,6 +124,10 @@ The emulator takes these options before the Sail options (`-b`, ...):
 |---|---|---|
 | `--ce155` | `CE155=1` | Plug in the CE-155 RAM module |
 | `--xram` | `XRAM=1` | Extended RAM: 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH (development option) |
+| `--ce150` | `CE150=1` | Plug in the CE-150 (color graphic printer). Not with `--xram` |
+| `--ce150-rom FILE` | `CE150_ROM=FILE` | The 8 KB CE-150 ROM. The default is `../lhconf/rom/ce150/CE-150.ROM` |
+| `--printer-svg FILE` | `CE150_SVG=FILE` | Write the paper as an SVG file at exit |
+| `--printer-out FILE` | | Write the plotter packets of `pc1500/devices/ce150/doc/CE150_link.md` to FILE (`-` is stdout) |
 | `--ce158` | `CE158=1` | Plug in the CE-158 (RS-232C). The serial line is a pseudo-terminal |
 | `--ce158-rom-low FILE` | `CE158_ROM_LOW=FILE` | The 8 KB low bank of the CE-158 ROM (PU = 0). The default is `../lhconf/rom/ce158/CE-158_ROM_SPV_RPU_LOW.bin` |
 | `--ce158-rom-high FILE` | `CE158_ROM_HIGH=FILE` | The 8 KB high bank of the CE-158 ROM (PU = 1). The default is `../lhconf/rom/ce158/CE-158_ROM_SPV_SPU_HIGH.bin` |
@@ -201,6 +206,36 @@ What is modelled, and what is not:
 - Set `CE158_TRACE=1` in the environment to print every access to D000H-DFFFH on stderr.
 
 The test of the CE-158 ROM, `lhconf` (`make sail-ce158`), runs on this emulator.
+
+### CE-150
+
+`--ce150` plugs in a Sharp CE-150. Its ROM is at A000H-BFFFH (ME0) while the PV flip-flop is low. Its LH5811 is at B000H-BFFFH (ME1). It can be plugged in together with the CE-158. It cannot be plugged in with `--xram`, because both use 8000H-BFFFH.
+
+The plotter model is a port of the VHDL in `pc1500/devices/ce150`. Port C of the LH5811 drives two stepper rings, the carriage (X) and the paper (Y). A pulse on PB1 lowers the pen and a pulse on PB0 raises it. The ROM tests the home sensor on PB2. The color comes from a model of the pen revolver. The facts and their status are in `pc1500/devices/ce150/doc/CE150_connections.md`.
+
+A session after a cold start:
+
+```
+make run CE150=1
+(F12 for ON, then Delete for DEL)
+NEW0
+COLOR 2
+LPRINT "HELLO"
+```
+
+The paper is drawn in a second window, "CE-150 paper". Press S in that window to save `ce150-paper.svg` and `ce150-paper.png` in the current directory. With `--headless`, use `--printer-svg FILE`. The test of the printer without a window:
+
+```
+build/strict/cpu_sail --headless --turbo --ce150 --printer-svg a.svg \
+  --type '\w\o\w\d\wNEW0\n\w\w\wLPRINT "A"\n\w\w\w\w\w\w\w\w' \
+  --max-cycles 60000000 -b 0xC000,../lhconf/rom/pc1500/PC-1500.ROM
+```
+
+What is modelled, and what is not:
+
+- The ROM, the LH5811 registers, the plotter, the pen up and down, the color, the home sensor, PB6 (battery good) and PB7 (feed key released).
+- Not modelled: the cassette (`CSAVE`, `CLOAD`), because the LH5810 serial block is not in the Sail model. Also not modelled: the interrupt line, the pen change and paper feed mechanics, the battery and the charger.
+- Set `CE150_TRACE=1` in the environment to print every access to B000H-BFFFH on stderr.
 
 ### Window
 

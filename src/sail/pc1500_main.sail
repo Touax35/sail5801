@@ -31,6 +31,7 @@ val host_mem_ready_c = impure { _: "host_mem_ready_c" } : unit -> unit
 function pc1500_all_reset() = {
     cpu_reset_pin();
     lh5810_reset();
+    if lh5801_ce150() == 0b1 then ce150_reset_c();
 }
 
 // The PockEmul trace (LOG_LEVEL_ALL): main opens it before the first
@@ -115,6 +116,9 @@ $else // not LOG_LEVEL_ALL
                 rtc_tp_step(c);
                 if lh5801_ce158() == 0b1 then {
                     ce158_tick_c(get_slice_int(32, c, 0));
+                };
+                if lh5801_ce150() == 0b1 then {
+                    ce150_tick_c(get_slice_int(32, c, 0));
                 };
                 cont = true;
             };

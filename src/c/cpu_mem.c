@@ -15,6 +15,7 @@ static int flat_mem;
 static int ce155;
 static int xram;
 static int ce158;
+static int ce150;
 
 void lh5801_set_flat_mem(int on)
 {
@@ -47,6 +48,17 @@ uint64_t lh5801_ce158(uint64_t unit)
 {
   (void) unit;
   return ce158 ? 1 : 0;
+}
+
+void lh5801_set_ce150(int on)
+{
+  ce150 = on;
+}
+
+uint64_t lh5801_ce150(uint64_t unit)
+{
+  (void) unit;
+  return ce150 ? 1 : 0;
 }
 
 void lh5801_set_xram(int on)

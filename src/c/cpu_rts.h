@@ -29,6 +29,13 @@ uint64_t ce158_read_c(uint64_t pu, uint64_t me, uint64_t addr);
 unit ce158_write_c(uint64_t addr, uint64_t byte);
 /* Called after each instruction while a CE-158 is plugged in. */
 unit ce158_tick_c(uint64_t cycles);
+/* The CE-150 (src/c/ce150.c): me is 0 for the ROM and 1 for the LH5811. */
+uint64_t ce150_read_c(uint64_t me, uint64_t addr);
+unit ce150_write_c(uint64_t addr, uint64_t byte);
+/* Called after each instruction while a CE-150 is plugged in. */
+unit ce150_tick_c(uint64_t cycles);
+/* ALL RESET of the PC-1500. */
+unit ce150_reset_c(uint64_t u);
 
 unit printf_hex_c(const_sail_string str, uint64_t d);
 unit sprintf_hex_c(sail_string *out, const_sail_string str, uint64_t d);

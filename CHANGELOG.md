@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### CE-150
+
+- The emulator can plug in a CE-150 color graphic printer: `--ce150`, or `make run CE150=1`. The original ROM runs at A000H-BFFFH (ME0, PV low). The LH5811 is at B000H-BFFFH (ME1). The plotter model is a port of the VHDL in `pc1500/devices/ce150`. `LPRINT`, `COLOR` and `GRAPH` work. The paper is drawn in a second window, and `--printer-svg` writes it as an SVG file. `--printer-out` writes the packets of the nano link. There is no cassette.
+
 ### CE-158
 
 - The emulator can plug in a CE-158 RS-232C and printer interface: `--ce158`, or `make run CE158=1`. The original ROM runs at 8000H-9FFFH (ME0, PV set, bank by PU). The LH5811 and the CDP1854A UART are at D000H-DFFFH (ME1). The serial line is a pseudo-terminal, or a file (`--serial-in`, `--serial-out`). Received bytes come at 1200 baud (`--serial-baud`). There are no UART interrupts.

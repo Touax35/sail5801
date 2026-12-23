@@ -73,7 +73,12 @@ CE158_ROM_HIGH ?= ../lhconf/rom/ce158/CE-158_ROM_SPV_SPU_HIGH.bin
 CE158_ROM ?=
 CE158_ROM_OPTS = $(if $(CE158_ROM),--ce158-rom $(CE158_ROM),--ce158-rom-low $(CE158_ROM_LOW) --ce158-rom-high $(CE158_ROM_HIGH))
 CE158_LINK ?= /tmp/pc1500-ce158.tty
-RUN_OPTS := $(if $(filter 1,$(CE158)),--ce158 $(CE158_ROM_OPTS) --serial-pty $(CE158_LINK)) $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
+# CE150=1 plugs in a CE-150 (color graphic printer). The paper is drawn in a
+# second window. CE150_SVG, if you set it, is a file for the paper at exit.
+CE150 ?= 0
+CE150_ROM ?= ../lhconf/rom/ce150/CE-150.ROM
+CE150_SVG ?=
+RUN_OPTS := $(if $(filter 1,$(CE150)),--ce150 --ce150-rom $(CE150_ROM) $(if $(CE150_SVG),--printer-svg $(CE150_SVG))) $(if $(filter 1,$(CE158)),--ce158 $(CE158_ROM_OPTS) --serial-pty $(CE158_LINK)) $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
 
 SAIL_DIR ?= $(shell opam var sail:share 2>/dev/null)
 SAIL ?= $(shell opam var sail:bin 2>/dev/null)/sail
@@ -201,6 +206,7 @@ help:
 	@echo "Emulator (make run) options:"
 	@echo "  CE155=1                     Plug in a CE-155 8 KB RAM module"
 	@echo "  CE158=1                     Plug in a CE-158 (serial line on a pseudo-terminal, CE158_LINK)"
+	@echo "  CE150=1                     Plug in a CE-150 (color printer, paper window, CE150_SVG=file)"
 	@echo "  XRAM=1                      Extended RAM (development option)"
 	@echo "  TURBO=1                     Do not hold the CPU to its 1.3 MHz clock"
 	@echo "  LOAD=ADDR,FILE ...          Fill memory with FILE at ADDR before the start"

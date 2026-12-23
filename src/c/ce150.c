@@ -1,0 +1,494 @@
+/*
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
+*/
+
+/* The Sharp CE-150 for the standalone PC-1500 emulator. It is a port of the
+   VHDL in pc1500/devices/ce150 (CE150.vhd, CE150_plotter.vhd, CE150_link.vhd).
+   The facts and their status are in pc1500/devices/ce150/doc/CE150_connections.md.
+
+   Address map:
+     ME0 A000H-BFFFH  8 KB ROM while the CPU flip-flop PV is low
+     ME1 B000H-BFFFH  LH5811 (16 registers, mirrored). The ROM uses
+                      B008H OPC, B009H G, B00AH MSK, B00BH IF, B00CH DDA,
+                      B00DH DDB, B00EH OPA, B00FH OPB
+
+   What is modelled:
+     - The ROM and the LH5811 registers.
+     - The plotter: OPC drives two 4-phase stepper rings (PC0-PC3 the carriage
+       X, PC4-PC7 the paper Y). PB2 is the home sensor of the carriage. The
+       pen goes down on a pulse of PB1 and up on a pulse of PB0. The color
+       comes from a revolver model: a round trip of 25 to 35 steps out of the
+       home zone is half a step of the ratchet.
+     - PB6 reads 0 (battery good). PB7 reads 1 (paper feed key not pressed).
+     - The paper log (segments), an SVG file, and the packet stream of the
+       nano link (--printer-out).
+   What is not modelled:
+     - The cassette (CSAVE, CLOAD): it needs the serial block of the LH5810,
+       which the Sail model does not have.
+     - The interrupt line, the mechanics of the pen change and the paper feed,
+       the battery and the charger. The ROM polls. */
+
+#define _XOPEN_SOURCE 600
+#define _DEFAULT_SOURCE
+#include <pthread.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cpu_rts.h"
+#include "ce150.h"
+
+#define ROM_SIZE 0x2000u
+#ifndef CE150_ROM_DEFAULT
+#define CE150_ROM_DEFAULT "../lhconf/rom/ce150/CE-150.ROM"
+#endif
+
+#define HOME_ZONE 4
+#define WIGGLE_MIN 25
+#define WIGGLE_MAX 35
+/* Packet flush: 10 ms of the 1.3 MHz CPU, and the step sum limit. */
+#define FLUSH_CYCLES 13000
+#define FLUSH_STEPS 60
+
+static unsigned char rom[ROM_SIZE];
+
+/* LH5811 registers, the names are the RS numbers. */
+enum { R_OPC = 8, R_G = 9, R_MSK = 10, R_IF = 11, R_DDA = 12, R_DDB = 13, R_OPA = 14, R_OPB = 15 };
+static unsigned char reg[16];
+
+static int trace = -1;
+static const char *svg_name;
+static FILE *pkt;
+
+/* ---- the plotter ---- */
+static int ax, by;                      /* X cannot go below 0 */
+static int la, lb;                      /* last phase of each ring */
+static int known_a, known_b;
+static unsigned char pc_q;
+static int outside, peak, half, seen_first;
+static int pen_down;
+static unsigned char pb_pin_q;          /* PB0 and PB1 pins before the last write */
+
+/* ---- the paper ---- */
+static pthread_mutex_t paper_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct ce150_seg *segs;
+static size_t nseg, capseg;
+static int px, py;                      /* pen position on the paper */
+/* The segment being drawn: its start and its direction (a step is on one axis). */
+static int open_seg, sx, sy, sdx, sdy, scolor;
+
+/* ---- packets ---- */
+static uint64_t now_cycles;
+static uint64_t first_cycles;
+static int pend_dx, pend_dy, pend_n;
+static int pend_pen, pend_color;
+
+static int color(void)
+{
+    return (half >> 1) & 3;
+}
+
+static int ring(unsigned n)
+{
+    switch (n & 0x0F) {
+    case 0x3: return 0;
+    case 0x9: return 1;
+    case 0xC: return 2;
+    case 0x6: return 3;
+    default: return 4;
+    }
+}
+
+static int load_rom(const char *name)
+{
+    FILE *f = fopen(name, "rb");
+    if (!f) {
+        fprintf(stderr, "Error: cannot open the CE-150 ROM %s (see lhconf/rom/fetch.sh)\n", name);
+        return -1;
+    }
+    if (fread(rom, 1, ROM_SIZE, f) != ROM_SIZE || fgetc(f) != EOF) {
+        fprintf(stderr, "Error: the CE-150 ROM %s must be %u bytes\n", name, ROM_SIZE);
+        fclose(f);
+        return -1;
+    }
+    fclose(f);
+    return 0;
+}
+
+static void close_seg(void)
+{
+    if (!open_seg)
+        return;
+    open_seg = 0;
+    if (nseg == capseg) {
+        capseg = capseg ? capseg * 2 : 4096;
+        segs = realloc(segs, capseg * sizeof *segs);
+        if (!segs) {
+            fprintf(stderr, "Error: out of memory for the CE-150 paper\n");
+            exit(1);
+        }
+    }
+    segs[nseg++] = (struct ce150_seg){ sx, sy, px, py, (unsigned char)scolor };
+}
+
+/* ---- packets of pc1500/devices/ce150/doc/CE150_link.md ---- */
+static int sat7(int v)
+{
+    return v > 63 ? 63 : v < -64 ? -64 : v;
+}
+
+static void pkt_flush(void)
+{
+    if (!pend_n)
+        return;
+    if (pkt) {
+        unsigned char b[3];
+        b[0] = (unsigned char)(0x80 | (pend_color << 5) | (pend_pen << 4));
+        b[1] = (unsigned char)(sat7(pend_dx) & 0x7F);
+        b[2] = (unsigned char)(sat7(pend_dy) & 0x7F);
+        fwrite(b, 1, 3, pkt);
+    }
+    pend_dx = pend_dy = pend_n = 0;
+}
+
+static void pkt_step(int dx, int dy)
+{
+    if (!pkt)
+        return;
+    if (pend_n && now_cycles - first_cycles >= FLUSH_CYCLES)
+        pkt_flush();
+    if (!pend_n) {
+        first_cycles = now_cycles;
+        pend_pen = pen_down;
+        pend_color = color();
+    }
+    pend_dx += dx;
+    pend_dy += dy;
+    pend_n = 1;
+    if (pend_dx >= FLUSH_STEPS || pend_dx <= -FLUSH_STEPS ||
+        pend_dy >= FLUSH_STEPS || pend_dy <= -FLUSH_STEPS)
+        pkt_flush();
+}
+
+/* ---- the paper ---- */
+/* One step of the plotter: dx for the carriage, dy for the paper motor. A count
+   up of motor B moves the paper back, so the pen moves up on the paper:
+   the paper y changes by -dy, as in nano_paper. */
+static void paper_step(int dx, int dy)
+{
+    int nx = px + dx, ny = py - dy;
+    if (nx < 0)
+        nx = 0;
+    if (nx >= CE150_PAPER_WIDTH)
+        nx = CE150_PAPER_WIDTH - 1;
+    if (ny < 0)
+        ny = 0;
+    pthread_mutex_lock(&paper_lock);
+    if (pen_down && (nx != px || ny != py)) {
+        int ddx = nx - px, ddy = ny - py;
+        if (open_seg && (ddx != sdx || ddy != sdy || color() != scolor))
+            close_seg();
+        if (!open_seg) {
+            open_seg = 1;
+            sx = px;
+            sy = py;
+            sdx = ddx;
+            sdy = ddy;
+            scolor = color();
+        }
+        px = nx;
+        py = ny;
+    } else {
+        close_seg();
+        px = nx;
+        py = ny;
+    }
+    pthread_mutex_unlock(&paper_lock);
+}
+
+static void pen_change(int down)
+{
+    if (down == pen_down)
+        return;
+    pkt_flush();
+    pthread_mutex_lock(&paper_lock);
+    close_seg();
+    pthread_mutex_unlock(&paper_lock);
+    pen_down = down;
+}
+
+/* The revolver: one round trip out of the home zone. Runs after each X step. */
+static void revolver(void)
+{
+    if (ax < HOME_ZONE) {
+        if (outside) {
+            outside = 0;
+            if (peak >= WIGGLE_MIN && peak <= WIGGLE_MAX) {
+                if (!seen_first)
+                    seen_first = 1;
+                else {
+                    int c = color();
+                    half++;
+                    if (color() != c) {
+                        pkt_flush();
+                        pthread_mutex_lock(&paper_lock);
+                        close_seg();
+                        pthread_mutex_unlock(&paper_lock);
+                    }
+                }
+            }
+        }
+        peak = 0;
+    } else {
+        outside = 1;
+        if (ax > peak)
+            peak = ax;
+    }
+}
+
+static void write_opc(unsigned char v)
+{
+    unsigned char old = pc_q;
+    pc_q = v;
+    if ((v & 0x0F) != (old & 0x0F)) {
+        int ia = ring(v);
+        if (ia < 4) {
+            if (known_a) {
+                if (ia == (la + 1) % 4) {
+                    ax++;
+                    pkt_step(1, 0);
+                    paper_step(1, 0);
+                } else if ((ia + 1) % 4 == la && ax > 0) {
+                    ax--;
+                    pkt_step(-1, 0);
+                    paper_step(-1, 0);
+                }
+            }
+            la = ia;
+            known_a = 1;
+        }
+        revolver();
+    }
+    if ((v >> 4) != (old >> 4)) {
+        int ib = ring(v >> 4);
+        if (ib < 4) {
+            if (known_b) {
+                if (ib == (lb + 1) % 4) {
+                    by++;
+                    pkt_step(0, 1);
+                    paper_step(0, 1);
+                } else if ((ib + 1) % 4 == lb) {
+                    by--;
+                    pkt_step(0, -1);
+                    paper_step(0, -1);
+                }
+            }
+            lb = ib;
+            known_b = 1;
+        }
+    }
+}
+
+/* ---- the LH5811 pins ---- */
+static unsigned char pa_pin(void)
+{
+    return (reg[R_OPA] & reg[R_DDA]) | (0xFF & ~reg[R_DDA]);
+}
+
+static unsigned char pb_pin(void)
+{
+    /* PB2 home sensor, PB6 battery good (0), PB7 feed key released (1),
+       the other inputs 1, as in CE150.vhd */
+    unsigned char in = (unsigned char)(0xBB | (ax < HOME_ZONE ? 0x04 : 0x00));
+    return (reg[R_OPB] & reg[R_DDB]) | (in & ~reg[R_DDB]);
+}
+
+/* The ROM pulses PB1 to lower the pen and PB0 to raise it (AB14H). */
+static void pen_pins(void)
+{
+    unsigned char p = pb_pin();
+    if ((p & 2) && !(pb_pin_q & 2))
+        pen_change(1);
+    else if ((p & 1) && !(pb_pin_q & 1))
+        pen_change(0);
+    pb_pin_q = p & 3;
+}
+
+static void plotter_reset(void)
+{
+    pkt_flush();
+    pthread_mutex_lock(&paper_lock);
+    close_seg();
+    pthread_mutex_unlock(&paper_lock);
+    ax = by = 0;
+    known_a = known_b = 0;
+    pc_q = 0;
+    outside = peak = half = seen_first = 0;
+    pen_down = 0;
+    memset(reg, 0, sizeof reg);
+    pb_pin_q = pb_pin() & 3;
+}
+
+/* ---- public ---- */
+int ce150_open(const struct ce150_options *opt)
+{
+    if (load_rom(opt->rom ? opt->rom : CE150_ROM_DEFAULT) < 0)
+        return -1;
+    if (opt->svg_file)
+        svg_name = opt->svg_file;
+    if (opt->out_file) {
+        pkt = strcmp(opt->out_file, "-") == 0 ? stdout : fopen(opt->out_file, "wb");
+        if (!pkt) {
+            fprintf(stderr, "Error: cannot write %s\n", opt->out_file);
+            return -1;
+        }
+    }
+    plotter_reset();
+    return 0;
+}
+
+int ce150_save_svg(const char *file)
+{
+    static const char *const cname[4] = { "#000000", "#1030d0", "#109030", "#d02020" };
+    FILE *o = fopen(file, "w");
+    int h;
+    if (!o) {
+        fprintf(stderr, "Error: cannot write %s\n", file);
+        return -1;
+    }
+    pthread_mutex_lock(&paper_lock);
+    close_seg();
+    h = py + 16;
+    fprintf(o, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" viewBox=\"0 0 %d %d\">\n"
+               "<rect width=\"100%%\" height=\"100%%\" fill=\"#fffff0\"/>\n",
+            CE150_PAPER_WIDTH, h, CE150_PAPER_WIDTH, h);
+    for (int c = 0; c < 4; c++) {
+        int any = 0;
+        for (size_t i = 0; i < nseg; i++) {
+            if (segs[i].color != c)
+                continue;
+            if (!any) {
+                fprintf(o, "<path fill=\"none\" stroke=\"%s\" stroke-width=\"1\" stroke-linecap=\"round\" d=\"", cname[c]);
+                any = 1;
+            }
+            fprintf(o, "M%d %dL%d %d", segs[i].x0, segs[i].y0, segs[i].x1, segs[i].y1);
+        }
+        if (any)
+            fprintf(o, "\"/>\n");
+    }
+    fprintf(o, "</svg>\n");
+    pthread_mutex_unlock(&paper_lock);
+    fclose(o);
+    return 0;
+}
+
+void ce150_close(void)
+{
+    pkt_flush();
+    if (pkt) {
+        fflush(pkt);
+        if (pkt != stdout)
+            fclose(pkt);
+        pkt = NULL;
+    }
+    if (svg_name) {
+        ce150_save_svg(svg_name);
+        svg_name = NULL;
+    }
+}
+
+size_t ce150_paper_read(size_t from, struct ce150_seg *out, size_t max, int *ppx, int *ppy, int *ppen)
+{
+    size_t n = 0;
+    pthread_mutex_lock(&paper_lock);
+    /* A segment that is still open is shown up to the pen. */
+    close_seg();
+    while (from + n < nseg && n < max) {
+        out[n] = segs[from + n];
+        n++;
+    }
+    *ppx = px;
+    *ppy = py;
+    *ppen = pen_down;
+    pthread_mutex_unlock(&paper_lock);
+    return n;
+}
+
+unit ce150_tick_c(uint64_t cycles)
+{
+    now_cycles += cycles;
+    return UNIT;
+}
+
+unit ce150_reset_c(uint64_t u)
+{
+    (void)u;
+    plotter_reset();
+    return UNIT;
+}
+
+static uint64_t ce150_read(uint64_t me, uint64_t addr)
+{
+    int rs = (int)(addr & 0x0F);
+    unsigned char v = 0;
+    addr &= 0xFFFF;
+    if ((me & 1) == 0)
+        return rom[addr & (ROM_SIZE - 1)];
+    switch (rs) {
+    case R_MSK: return (unsigned char)((pb_pin() & 0x80 ? 0x20 : 0x00) | (reg[R_MSK] & 0x0F));
+    case R_IF:  return reg[R_IF] & 0x0F;
+    case R_OPA:
+        v = pa_pin();
+        reg[R_OPA] = (unsigned char)((reg[R_OPA] & reg[R_DDA]) | (v & ~reg[R_DDA]));
+        return v;
+    case R_OPB:
+        v = pb_pin();
+        reg[R_OPB] = (unsigned char)((reg[R_OPB] & reg[R_DDB]) | (v & ~reg[R_DDB]));
+        return v;
+    default: return reg[rs];
+    }
+}
+
+uint64_t ce150_read_c(uint64_t me, uint64_t addr)
+{
+    uint64_t v = ce150_read(me, addr);
+    if (trace < 0)
+        trace = getenv("CE150_TRACE") != NULL;
+    if (trace && (me & 1))
+        fprintf(stderr, "ce150 R %04llX = %02llX\n", (unsigned long long)(addr & 0xFFFF), (unsigned long long)v);
+    return v;
+}
+
+unit ce150_write_c(uint64_t addr, uint64_t byte)
+{
+    int rs = (int)(addr & 0x0F);
+    unsigned char v = (unsigned char)byte;
+    if (trace < 0)
+        trace = getenv("CE150_TRACE") != NULL;
+    if (trace > 0)
+        fprintf(stderr, "ce150 W %04llX = %02X\n", (unsigned long long)(addr & 0xFFFF), v);
+    switch (rs) {
+    case R_OPC:
+        reg[R_OPC] = v;
+        write_opc(v);
+        break;
+    case R_MSK:
+        reg[R_MSK] = v & 0x0F;
+        break;
+    case R_IF:
+        reg[R_IF] = (unsigned char)((reg[R_IF] & 0x0C) | (v & 0x03));
+        break;
+    case R_DDA: case R_OPA:
+    case R_DDB: case R_OPB:
+        reg[rs] = v;
+        pen_pins();
+        break;
+    default:
+        reg[rs] = v;
+        break;
+    }
+    return UNIT;
+}

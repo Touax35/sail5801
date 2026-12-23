@@ -41,6 +41,8 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #include "pc1500_keys.h"
 #include "pc1500_view.h"
 #include "ce158.h"
+#include "ce150.h"
+#include "ce150_view.h"
 
 int model_main(int argc, char *argv[]);
 
@@ -345,6 +347,8 @@ typedef struct {
 static int headless;
 static struct ce158_options ce158_opt;
 static int ce158_on;
+static struct ce150_options ce150_opt;
+static int ce150_on;
 
 int emulator_thread(void *arg)
 {
@@ -370,6 +374,10 @@ int emulator_thread(void *arg)
      --serial-out FILE bytes that the CE-158 sends ("-" is stdout)
      --serial-baud N   receive speed of the serial line (default 1200)
      --serial-out-stop N  exit when the CE-158 has sent N bytes
+     --ce150           plug in a CE-150 (color graphic printer), not with --xram
+     --ce150-rom FILE  the 8 KB CE-150 ROM (default: lhconf/rom/ce150/CE-150.ROM)
+     --printer-svg FILE  write the paper of the CE-150 as SVG at exit
+     --printer-out FILE  write the plotter packets of the CE-150 (CE150_link.md)
      --type TEXT       type TEXT on the keyboard (\n ENTER, \o ON, \d DEL, \1-\6 F1-F6, \w wait,
                        \s start the --serial-in bytes)
      --headless        no window: run until --max-cycles or SIGINT
@@ -413,6 +421,14 @@ static int take_host_options(int argc, char *argv[])
             ce158_opt.rom_low = argv[++i];
         } else if (strcmp(argv[i], "--ce158-rom-high") == 0 && i + 1 < argc) {
             ce158_opt.rom_high = argv[++i];
+        } else if (strcmp(argv[i], "--ce150") == 0) {
+            ce150_on = 1;
+        } else if (strcmp(argv[i], "--ce150-rom") == 0 && i + 1 < argc) {
+            ce150_opt.rom = argv[++i];
+        } else if (strcmp(argv[i], "--printer-svg") == 0 && i + 1 < argc) {
+            ce150_opt.svg_file = argv[++i];
+        } else if (strcmp(argv[i], "--printer-out") == 0 && i + 1 < argc) {
+            ce150_opt.out_file = argv[++i];
         } else if (strcmp(argv[i], "--serial-pty") == 0 && i + 1 < argc) {
             ce158_opt.use_pty = 1;
             ce158_opt.pty_link = argv[++i];
@@ -478,6 +494,18 @@ int main(int argc, char *argv[])
         fprintf(stderr, "The --serial options need --ce158\n");
         return 1;
     }
+    if (ce150_on) {
+        if (lh5801_xram(0)) {
+            fprintf(stderr, "--ce150 and --xram both use 8000H-BFFFH\n");
+            return 1;
+        }
+        if (ce150_open(&ce150_opt) < 0)
+            return 1;
+        lh5801_set_ce150(1);
+    } else if (ce150_opt.rom || ce150_opt.svg_file || ce150_opt.out_file) {
+        fprintf(stderr, "The --ce150-rom and --printer options need --ce150\n");
+        return 1;
+    }
     keys_reset();
     for (int i = 0; i < SDL_SCANCODE_COUNT; i++) held_by_scancode[i] = -1;
     for(int i = 0; i < 160; i++) {state.display_buffer[i] = 0;}
@@ -485,6 +513,7 @@ int main(int argc, char *argv[])
     if (headless) {
         int rc = model_main(argc, argv);
         ce158_close();
+        ce150_close();
         return rc;
     }
 
@@ -514,6 +543,9 @@ int main(int argc, char *argv[])
                                      SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
     ThreadContext ctx = { argc, argv, &state };
+    if (ce150_on)
+        ce150_view_open();
+    SDL_WindowID main_id = SDL_GetWindowID(window);
     SDL_Thread *thread = SDL_CreateThread(emulator_thread, "emu", &ctx);
     if (!thread) {
         fprintf(stderr, "SDL_CreateThread failed: %s\n", SDL_GetError());
@@ -536,14 +568,24 @@ int main(int argc, char *argv[])
                 case SDL_EVENT_QUIT:
                     running = false;
                     break;
+                case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+                    if (event.window.windowID == main_id)
+                        running = false;
+                    else if (event.window.windowID == ce150_view_id())
+                        ce150_view_close();
+                    break;
                 case SDL_EVENT_TEXT_INPUT:
                     handle_text_input(event.text.text);
                     break;
                 case SDL_EVENT_KEY_DOWN:
-                    handle_key_down_input(&event.key);
+                    if (event.key.windowID == main_id)
+                        handle_key_down_input(&event.key);
+                    else if (event.key.windowID == ce150_view_id())
+                        ce150_view_key(&event.key);
                     break;
                 case SDL_EVENT_KEY_UP:
-                    handle_key_up_input(&event.key);
+                    if (event.key.windowID == main_id)
+                        handle_key_up_input(&event.key);
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:
                     if (event.button.button == SDL_BUTTON_LEFT) {
@@ -562,12 +604,15 @@ int main(int argc, char *argv[])
 
         view_draw(renderer, state.display_buffer);
         SDL_RenderPresent(renderer);
+        ce150_view_draw();
 
         SDL_Delay(1);
     }
 
+    ce150_view_close();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
     ce158_close();
+    ce150_close();
 }

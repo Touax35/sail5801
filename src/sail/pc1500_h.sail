@@ -23,6 +23,15 @@ val ce158_read_c = impure { _: "ce158_read_c" } : (bits(1), bits(1), bits(16)) -
 val ce158_write_c = impure { _: "ce158_write_c" } : (bits(16), bits(8)) -> unit
 // Called after each instruction with its cycles: the UART receive timing.
 val ce158_tick_c = impure { _: "ce158_tick_c" } : bits(32) -> unit
+/* The standalone emulator sets this when a CE-150 (color graphic printer)
+   is plugged in: its ROM at A000H-BFFFH (ME0, when PV is clear) and its
+   LH5811 at B000H-BFFFH (ME1). */
+val lh5801_ce150 = impure { _: "lh5801_ce150" } : unit -> bits(1)
+/* CE-150 bus cycles (src/c/ce150.c). me is 0 for the ROM, 1 for the LH5811. */
+val ce150_read_c = impure { _: "ce150_read_c" } : (bits(1), bits(16)) -> bits(8)
+val ce150_write_c = impure { _: "ce150_write_c" } : (bits(16), bits(8)) -> unit
+val ce150_tick_c = impure { _: "ce150_tick_c" } : bits(32) -> unit
+val ce150_reset_c = impure { _: "ce150_reset_c" } : unit -> unit
 val display_write_c = impure { _: "display_write_c" } : (bits(16), bits(8)) -> unit
 
 union region_t = {
@@ -32,6 +41,8 @@ union region_t = {
     IO : bits(4),
     CE158_ROM : bits(16),
     CE158_IO : bits(16),
+    CE150_ROM : bits(16),
+    CE150_IO : bits(16),
     OPEN_BUS : unit,
 }
 
