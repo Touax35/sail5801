@@ -119,6 +119,7 @@ $else // not LOG_LEVEL_ALL
                 };
                 if lh5801_ce150() == 0b1 then {
                     ce150_tick_c(get_slice_int(32, c, 0));
+                    lh5810_set_irq(ce150_int_c());
                     if cmt_tick_c(get_slice_int(32, c, 0)) == 0b1 then {
                         pc1500_io.IF[3] = 0b1; // TD: the transmitter has sent a byte
                         lh5810_update_int();
@@ -147,6 +148,7 @@ function main() = {
     host_mem_ready_c();
     pc1500_io.PB7 = 0b0;
     pc1500_io.TP = 0b0;
+    pc1500_io.IRQ = 0b0;
     rtc_tp_count = 0;
     lh5810_reset();
     cpu.PC = bus_read(ME0, 0xFFFE) @ bus_read(ME0, 0xFFFF);

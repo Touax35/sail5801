@@ -34,6 +34,9 @@ uint64_t ce150_read_c(uint64_t me, uint64_t addr);
 unit ce150_write_c(uint64_t addr, uint64_t byte);
 /* Called after each instruction while a CE-150 is plugged in. */
 unit ce150_tick_c(uint64_t cycles);
+/* The INT output of the LH5811 of the CE-150. It goes to the IRQ input of the
+   LH5810 of the PC-1500. */
+uint64_t ce150_int_c(uint64_t unused);
 /* Cassette (src/c/ce150_cmt.c): the LH5810 serial registers (RS 4 to 7 and 9)
    and the cassette input PB2, while a CE-150 is plugged in. cmt_tick_c
    returns 1 when the transmitter sets TD. */

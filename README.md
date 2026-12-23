@@ -126,6 +126,10 @@ The emulator takes these options before the Sail options (`-b`, ...):
 | `--xram` | `XRAM=1` | Extended RAM: 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH (development option) |
 | `--ce150` | `CE150=1` | Plug in the CE-150 (color graphic printer). Not with `--xram` |
 | `--ce150-rom FILE` | `CE150_ROM=FILE` | The 8 KB CE-150 ROM. The default is `../lhconf/rom/ce150/CE-150.ROM` |
+| `--ce150-feed FROM,TO` | | Hold the paper feed key from cycle FROM to cycle TO. For a test without a window |
+| `--ce150-hold CHAR` | | With `--ce150-feed`: hold the PC-1500 key CHAR from 2 million cycles before the feed key to 2 million cycles after it. `--ce150-hold 0` gives the pen exchange mode |
+| `--ce150-print-off` | | The PRINT switch starts on the dot side |
+| `--ce150-remote-off` | | The REMOTE switch starts OFF |
 | `--printer-svg FILE` | `CE150_SVG=FILE` | Write the paper as an SVG file at exit |
 | `--tape-in FILE` | | The cassette that `CLOAD` reads: a tape file (`.cmt`) or a sound file (`.wav`, found by its RIFF header) |
 | `--tape-out FILE` | | The cassette that `CSAVE` writes: a `.wav` sound file if the name ends in `.wav`, else a `.cmt` tape file. Written at exit |
@@ -226,7 +230,7 @@ COLOR 2
 LPRINT "HELLO"
 ```
 
-The CE-150 is drawn in a second window, "CE-150", in the colors of the PC-1500 window. The pen stays on one line at the slot of the printer, and only the carriage moves along it. The paper moves under the pen: a feed pushes it out of the slot, a reverse feed pulls it back. The paper is 58 mm wide (261 plotter steps of 0.222 mm). The ROM limits the pen to 48 mm (216 steps, 18 characters), so the print area is centered with 5 mm of blank paper on each side. Ink beyond the edge is not shown. Press S in that window to save `ce150-paper.svg` and `ce150-paper.png` in the current directory. With `--headless`, use `--printer-svg FILE`. The test of the printer without a window:
+The CE-150 is drawn in a second window, "CE-150", in the colors of the PC-1500 window. The pen stays on one line at the slot of the printer, and only the carriage moves along it. The paper moves under the pen: a feed pushes it out of the slot, a reverse feed pulls it back. The paper is 58 mm wide (290 plotter steps of 0.2 mm, as in the Sharp service manual). The ROM keeps the pen in a range of 216 steps (43.2 mm, 36 characters of the smallest size), with 5 mm of blank paper on the left and 9.8 mm on the right. The paper can go back by 10 cm (500 steps), as on the real printer. Ink beyond the edge is not shown. Press S in that window to save `ce150-paper.svg` and `ce150-paper.png` in the current directory. With `--headless`, use `--printer-svg FILE`. The test of the printer without a window:
 
 ```
 build/strict/cpu_sail --headless --turbo --ce150 --printer-svg a.svg \
@@ -236,9 +240,13 @@ build/strict/cpu_sail --headless --turbo --ce150 --printer-svg a.svg \
 
 What is modelled, and what is not:
 
-- The ROM, the LH5811 registers, the plotter, the pen up and down, the color, the home sensor, PB6 (battery good) and PB7 (feed key released).
+- The ROM, the LH5811 registers, the plotter, the pen up and down, the color, the home sensor and PB6 (battery good).
+- The three controls of the case, drawn in the CE-150 window. Hold the mouse button on FEED to feed the paper. Click the PRINT switch or the REMOTE switch to move it.
+  - The FEED key is PB7 of the LH5811. It reads 0 when released and 1 when pressed (10K pull-down, the key to the supply: Sharp service manual, circuit diagram). A rising edge sets IF1. INT is IF and MSK, and it goes to the IRQ input of the LH5810 of the PC-1500, which sets IF0 and raises the maskable interrupt. The ROM does the rest: it feeds the paper while the key is held. The pen exchange mode of the manual works the same way: hold the `0` key of the PC-1500 and press FEED, the pen holder goes to the left margin, rotates and stops at the right margin. FEED again selects the next pen, and CL with FEED leaves the mode.
+  - The PRINT switch is PA5, 1 in position P. In position P, a manual calculation in RUN mode is printed. On the dot side it is not. `LPRINT`, `LLIST` and `LINE` print in both positions.
+  - The REMOTE switch is OFF or ON. When it is OFF, the PC-1500 does not control the relay of the tape recorder, so the tape runs for the data as if you played it by hand.
 - The cassette. See "Cassette" below.
-- Not modelled: the interrupt line, the pen change and paper feed mechanics, the battery and the charger.
+- Not modelled: the pen change and paper feed mechanics (the ROM drives the motors), the battery and the charger.
 - `make test-ce150` runs four sessions without a window (`LPRINT`, `COLOR 2`, `COLOR 3`, `GRAPH` with `LINE`) and checks the colors and the box of the paper. It takes about 3 minutes and needs the ROMs.
 - Set `CE150_TRACE=1` in the environment to print every access to B000H-BFFFH on stderr.
 

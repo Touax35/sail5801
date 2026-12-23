@@ -18,11 +18,21 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
    back. Only the carriage moves along the line. Logical units. */
 #define VIEW_W   640
 #define VIEW_H   600
-#define SCALE    2                      /* logical units per plotter step (0.222 mm) */
+#define SCALE    2                      /* logical units per plotter step (0.2 mm) */
 #define X0       CE150_PAPER_X0         /* carriage X of the left edge of the paper */
 #define PAPER_W  CE150_PAPER_STEPS
 #define PAPER_X  ((VIEW_W - PAPER_W * SCALE) / 2)
 #define SLOT_Y   330                    /* the pen line, where the paper leaves the printer */
+/* the controls on the case (logical units) */
+#define FEED_X     (PAPER_X + 440)
+#define FEED_Y     (SLOT_Y + 96)
+#define FEED_S     70
+#define SW_Y       (SLOT_Y + 208)
+#define SW_W       36
+#define SW_H       24
+#define SW_REMOTE_X (PAPER_X + 190)
+#define SW_PRINT_X  (PAPER_X + 250)
+#define ROW0     CE150_REVERSE_STEPS    /* surface row of paper y = 0: room for the reverse feed */
 
 static const SDL_Color kBackdrop  = {  36,  36,  36, 255 };
 static const SDL_Color kCase      = { 200, 200, 196, 255 };
@@ -44,6 +54,7 @@ static int paper_h;
 static size_t drawn;
 static int pen_x, pen_y, pen_on;
 static int pen_color;
+static int ink_top = 1 << 30, ink_bot = -1;     /* surface rows that have ink */
 
 static void grow(int h)
 {
@@ -73,10 +84,15 @@ static void grow(int h)
 static void plot(int x, int y, Uint32 c)
 {
     x -= X0;
+    y += ROW0;
     if (x < 0 || x >= PAPER_W || y < 0)
         return;
     grow(y + 1);
     ((Uint32 *)((Uint8 *)paper->pixels + y * paper->pitch))[x] = c;
+    if (y < ink_top)
+        ink_top = y;
+    if (y > ink_bot)
+        ink_bot = y;
 }
 
 static void line(int x0, int y0, int x1, int y1, Uint32 c)
@@ -114,7 +130,7 @@ int ce150_view_open(void)
         return -1;
     }
     SDL_SetRenderLogicalPresentation(renderer, VIEW_W, VIEW_H, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-    grow(SLOT_Y / SCALE + 1);
+    grow(ROW0 + SLOT_Y / SCALE + 1);
     return 0;
 }
 
@@ -154,24 +170,31 @@ static void housing(void)
     ink(COLORS[pen_color & 3]);
     pen_rect = (SDL_FRect){ cx - 2, SLOT_Y + (pen_on ? 0 : 3), 5, 34 };
     SDL_RenderFillRect(renderer, &pen_rect);
-    /* cassette window and button */
+    /* cassette window and the paper feed key */
     fill(PAPER_X, SLOT_Y + 96, 400, 70, kCaseEdge);
     fill(PAPER_X + 4, SLOT_Y + 100, 392, 62, kLegend);
-    fill(PAPER_X + 440, SLOT_Y + 96, 70, 70, kPanelTop);
-    fill(PAPER_X + 450, SLOT_Y + 106, 50, 50, kCaseEdge);
-    font_draw_centred(renderer, FONT_KEY, PAPER_X + 475, SLOT_Y + 131, 14, "FEED", kNameText);
+    fill(FEED_X, FEED_Y, FEED_S, FEED_S, kPanelTop);
+    fill(FEED_X + 10, FEED_Y + 10, FEED_S - 20, FEED_S - 20, kCaseEdge);
+    if (ce150_get_feed())
+        fill(FEED_X + 14, FEED_Y + 14, FEED_S - 28, FEED_S - 28, kPanel);
+    font_draw_centred(renderer, FONT_KEY, FEED_X + FEED_S / 2, FEED_Y + FEED_S / 2, 14, "FEED", kNameText);
     /* silver strip */
     fill(0, SLOT_Y + 190, VIEW_W, VIEW_H - SLOT_Y - 190, kCase);
     fill(0, SLOT_Y + 190, VIEW_W, 3, kCaseEdge);
     fill(PAPER_X + 20, SLOT_Y + 214, 150, 14, kCaseEdge);
     fill(PAPER_X + 20, SLOT_Y + 214, 70, 14, kLegend);
     font_draw_centred(renderer, FONT_PLAIN, PAPER_X + 95, SLOT_Y + 246, 7, "OPEN", kLegend);
-    fill(PAPER_X + 190, SLOT_Y + 208, 36, 24, kDivider);
-    fill(PAPER_X + 198, SLOT_Y + 214, 20, 14, kLegend);
-    font_draw_centred(renderer, FONT_PLAIN, PAPER_X + 208, SLOT_Y + 246, 7, "REMOTE", kLegend);
-    fill(PAPER_X + 250, SLOT_Y + 208, 36, 24, kDivider);
-    fill(PAPER_X + 266, SLOT_Y + 214, 14, 14, kLegend);
-    font_draw_centred(renderer, FONT_PLAIN, PAPER_X + 268, SLOT_Y + 246, 7, "PRINT", kLegend);
+    /* the two slide switches, as on the photo: the knob is left or right */
+    fill(SW_REMOTE_X, SW_Y, SW_W, SW_H, kDivider);
+    fill(SW_REMOTE_X + (ce150_get_remote() ? SW_W - 20 : 2), SW_Y + 4, 18, SW_H - 8, kLegend);
+    font_draw_centred(renderer, FONT_PLAIN, SW_REMOTE_X + 8, SW_Y - 7, 6, "OFF", kLegend);
+    font_draw_centred(renderer, FONT_PLAIN, SW_REMOTE_X + SW_W - 8, SW_Y - 7, 6, "ON", kLegend);
+    font_draw_centred(renderer, FONT_PLAIN, SW_REMOTE_X + SW_W / 2, SW_Y + SW_H + 14, 7, "REMOTE", kLegend);
+    fill(SW_PRINT_X, SW_Y, SW_W, SW_H, kDivider);
+    fill(SW_PRINT_X + (ce150_get_print() ? SW_W - 20 : 2), SW_Y + 4, 18, SW_H - 8, kLegend);
+    font_draw_centred(renderer, FONT_PLAIN, SW_PRINT_X + 8, SW_Y - 7, 6, ".", kLegend);
+    font_draw_centred(renderer, FONT_PLAIN, SW_PRINT_X + SW_W - 8, SW_Y - 7, 6, "P", kLegend);
+    font_draw_centred(renderer, FONT_PLAIN, SW_PRINT_X + SW_W / 2, SW_Y + SW_H + 14, 7, "PRINT", kLegend);
     font_draw(renderer, FONT_BOLD, PAPER_X + PAPER_W * SCALE - 20, SLOT_Y + 208, 11, ALIGN_RIGHT, "CE-150", kLegend);
     font_draw(renderer, FONT_PLAIN, PAPER_X + PAPER_W * SCALE - 20, SLOT_Y + 232, 7, ALIGN_RIGHT,
               "PRINTER AND CASSETTE INTERFACE", kLegend);
@@ -192,7 +215,7 @@ void ce150_view_draw(void)
         drawn += n;
         dirty = 1;
     }
-    grow(pen_y + 1);
+    grow(ROW0 + pen_y + 1);
     if (dirty && texture) {
         SDL_DestroyTexture(texture);
         texture = NULL;
@@ -204,14 +227,18 @@ void ce150_view_draw(void)
     }
     SDL_SetRenderDrawColor(renderer, kBackdrop.r, kBackdrop.g, kBackdrop.b, 0xFF);
     SDL_RenderClear(renderer);
-    /* The paper: row pen_y is on the pen line, earlier rows above it. Rows
-       below the pen are still inside the printer. */
+    /* The paper: the row of the pen is on the pen line, the rows that were
+       fed before are above it. Paper above the first line is blank paper
+       that left the printer when it was loaded. Rows below the pen are
+       still inside the printer. */
+    fill(PAPER_X, 0, PAPER_W * SCALE, SLOT_Y, (SDL_Color){ 0xFF, 0xFF, 0xF0, 0xFF });
     if (texture) {
+        int row = ROW0 + pen_y;
         int rows = SLOT_Y / SCALE;
-        int r0 = pen_y + 1 - rows;
+        int r0 = row + 1 - rows;
         if (r0 < 0)
             r0 = 0;
-        SDL_FRect src = { 0, (float)r0, PAPER_W, (float)(pen_y + 1 - r0) };
+        SDL_FRect src = { 0, (float)r0, PAPER_W, (float)(row + 1 - r0) };
         SDL_FRect dst = { PAPER_X, SLOT_Y - src.h * SCALE, PAPER_W * SCALE, src.h * SCALE };
         SDL_RenderTexture(renderer, texture, &src, &dst);
     }
@@ -219,17 +246,45 @@ void ce150_view_draw(void)
     SDL_RenderPresent(renderer);
 }
 
+static bool inside(float x, float y, float rx, float ry, float rw, float rh)
+{
+    return x >= rx && x < rx + rw && y >= ry && y < ry + rh;
+}
+
+void ce150_view_mouse(SDL_Event *event, bool down)
+{
+    if (!renderer || event->button.button != SDL_BUTTON_LEFT)
+        return;
+    if (!down) {
+        ce150_set_feed(0);
+        return;
+    }
+    SDL_ConvertEventToRenderCoordinates(renderer, event);
+    {
+        float x = event->button.x, y = event->button.y;
+        if (inside(x, y, FEED_X, FEED_Y, FEED_S, FEED_S))
+            ce150_set_feed(1);
+        else if (inside(x, y, SW_REMOTE_X, SW_Y, SW_W, SW_H))
+            ce150_set_remote(!ce150_get_remote());
+        else if (inside(x, y, SW_PRINT_X, SW_Y, SW_W, SW_H))
+            ce150_set_print(!ce150_get_print());
+    }
+}
+
 void ce150_view_key(const SDL_KeyboardEvent *key)
 {
     if (key->key == SDLK_S) {
-        int h = pen_y + 16;
+        int top = ink_bot < 0 ? ROW0 : ink_top - 4;
+        int bot = ink_bot < 0 ? ROW0 + 16 : ink_bot + 16;
         SDL_Surface *c;
         ce150_save_svg("ce150-paper.svg");
-        if (h > paper_h)
-            h = paper_h;
-        c = SDL_CreateSurface(PAPER_W, h, SDL_PIXELFORMAT_ARGB8888);
+        if (top < 0)
+            top = 0;
+        if (bot > paper_h)
+            bot = paper_h;
+        c = SDL_CreateSurface(PAPER_W, bot - top, SDL_PIXELFORMAT_ARGB8888);
         if (c) {
-            SDL_BlitSurface(paper, &(SDL_Rect){ 0, 0, PAPER_W, h }, c, NULL);
+            SDL_BlitSurface(paper, &(SDL_Rect){ 0, top, PAPER_W, bot - top }, c, NULL);
             if (!SDL_SavePNG(c, "ce150-paper.png"))
                 fprintf(stderr, "ce150-paper.png: %s\n", SDL_GetError());
             SDL_DestroySurface(c);

@@ -31,6 +31,7 @@ val lh5801_ce150 = impure { _: "lh5801_ce150" } : unit -> bits(1)
 val ce150_read_c = impure { _: "ce150_read_c" } : (bits(1), bits(16)) -> bits(8)
 val ce150_write_c = impure { _: "ce150_write_c" } : (bits(16), bits(8)) -> unit
 val ce150_tick_c = impure { _: "ce150_tick_c" } : bits(32) -> unit
+val ce150_int_c = impure { _: "ce150_int_c" } : unit -> bits(1)
 val cmt_write_c = impure { _: "cmt_write_c" } : (bits(4), bits(8)) -> unit
 val cmt_read_c = impure { _: "cmt_read_c" } : bits(4) -> bits(8)
 val cmt_tick_c = impure { _: "cmt_tick_c" } : bits(32) -> bits(1)
@@ -89,6 +90,7 @@ struct lh5810_state = {
     PB7 : bits(1), // level of the PB7 input pin (the ON key on the PC-1500)
     TP : bits(1), // level of the PB5 input pin: TP output of the uPD1990AC clock chip
     INT : bits(1), // INT output, active high here: OR of (IF & MSK)
+    IRQ : bits(1), // level of the IRQ input pin (the INT output of a CE-150)
 }
 
 register pc1500_io : lh5810_state
@@ -99,6 +101,7 @@ val lh5810_write : (bits(4), bits(8)) -> unit
 val lh5810_reset : unit -> unit
 val lh5810_update_int : unit -> unit
 val lh5810_set_pb7 : bits(1) -> unit
+val lh5810_set_irq : bits(1) -> unit
 val rtc_tp_step : int -> unit
 
 // ALL RESET of the PC-1500 (pc1500_main.sail)

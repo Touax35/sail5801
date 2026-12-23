@@ -428,6 +428,21 @@ static int take_host_options(int argc, char *argv[])
             ce150_on = 1;
         } else if (strcmp(argv[i], "--ce150-rom") == 0 && i + 1 < argc) {
             ce150_opt.rom = argv[++i];
+        } else if (strcmp(argv[i], "--ce150-feed") == 0 && i + 1 < argc) {
+            char *end;
+            ce150_opt.feed_from = strtoull(argv[++i], &end, 0);
+            if (*end == ',')
+                ce150_opt.feed_to = strtoull(end + 1, NULL, 0);
+        } else if (strcmp(argv[i], "--ce150-hold") == 0 && i + 1 < argc) {
+            int codes[2];
+            if (char_to_tap_actions((unsigned char)argv[++i][0], codes) == 1) {
+                ce150_opt.hold_key = codes[0];
+                ce150_opt.hold_set = 1;
+            }
+        } else if (strcmp(argv[i], "--ce150-print-off") == 0) {
+            ce150_opt.print_off = 1;
+        } else if (strcmp(argv[i], "--ce150-remote-off") == 0) {
+            ce150_opt.remote_off = 1;
         } else if (strcmp(argv[i], "--tape-in") == 0 && i + 1 < argc) {
             ce150_opt.tape_in = argv[++i];
         } else if (strcmp(argv[i], "--tape-rate") == 0 && i + 1 < argc) {
@@ -597,13 +612,17 @@ int main(int argc, char *argv[])
                         handle_key_up_input(&event.key);
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:
-                    if (event.button.button == SDL_BUTTON_LEFT) {
+                    if (event.button.windowID == ce150_view_id()) {
+                        ce150_view_mouse(&event, true);
+                    } else if (event.button.button == SDL_BUTTON_LEFT) {
                         SDL_ConvertEventToRenderCoordinates(renderer, &event);
                         handle_mouse_down(event.button.x, event.button.y);
                     }
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_UP:
-                    if (event.button.button == SDL_BUTTON_LEFT)
+                    if (event.button.windowID == ce150_view_id())
+                        ce150_view_mouse(&event, false);
+                    else if (event.button.button == SDL_BUTTON_LEFT)
                         handle_mouse_up();
                     break;
                 default:

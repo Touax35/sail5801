@@ -21,15 +21,22 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
        pen goes down on a pulse of PB1 and up on a pulse of PB0. The color
        comes from a revolver model: a round trip of 25 to 35 steps out of the
        home zone is half a step of the ratchet.
-     - PB6 reads 0 (battery good). PB7 reads 1 (paper feed key not pressed).
+     - PB6 reads 0 (battery good). PB7 is the paper feed key: it reads 0
+       when the key is released and 1 when it is pressed (10K pull-down, the
+       key to the supply: Sharp service manual, circuit diagram). A rising
+       edge of PB7 sets IF1 of the LH5811. INT = IF and MSK, and it goes to
+       the IRQ input of the LH5810 of the PC-1500 (ce150_int_c).
+     - The PRINT switch (PA5: 1 in position P) and the REMOTE switch (off:
+       the relay of the tape recorder is not under the program control, so
+       the tape runs for the data as if the user played it by hand).
      - The paper log (segments), an SVG file, and the packet stream of the
        nano link (--printer-out).
      - The cassette (CSAVE, CLOAD): the relay on PA1 and PA2 here, the rest in
        ce150_cmt.c (LH5810 serial transmitter, FX and FY tones, CL1 clock,
        cassette input PB2) and ce150_wav.c (WAV files).
    What is not modelled:
-     - The interrupt line, the mechanics of the pen change and the paper feed,
-       the battery and the charger. The ROM polls. */
+     - The mechanics of the pen change and the paper feed (the ROM drives the
+       motors), the battery and the charger. */
 
 #define _XOPEN_SOURCE 600
 #define _DEFAULT_SOURCE
@@ -42,6 +49,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #include "cpu_rts.h"
 #include "ce150.h"
 #include "ce150_cmt.h"
+#include "pc1500_keys.h"
 
 #define ROM_SIZE 0x2000u
 #ifndef CE150_ROM_DEFAULT
@@ -74,6 +82,14 @@ static int outside, peak, half, seen_first;
 static int pen_down;
 static unsigned char pa_pin_q;          /* PA pins before the last write */
 static int remote0;                     /* the relay of the tape motor */
+/* The controls on the case. They are set by the window or by the options, so
+   they are volatile: the emulator thread reads them. */
+static volatile int key_feed;           /* paper feed key pressed */
+static volatile int sw_print = 1;       /* PRINT switch in position P */
+static volatile int sw_remote = 1;      /* REMOTE switch ON */
+static int key_feed_q;                  /* the key at the last tick, for the edge */
+static uint64_t feed_from, feed_to;     /* option --ce150-feed: cycles of a held key */
+static int hold_key, hold_set, hold_down;   /* option --ce150-hold: a PC-1500 key held around it */
 static unsigned char pb_pin_q;          /* PB0 and PB1 pins before the last write */
 
 /* ---- the paper ---- */
@@ -188,8 +204,8 @@ static void paper_step(int dx, int dy)
         nx = 0;
     if (nx >= CE150_PAPER_WIDTH)
         nx = CE150_PAPER_WIDTH - 1;
-    if (ny < 0)
-        ny = 0;
+    if (ny < -CE150_REVERSE_STEPS)
+        ny = -CE150_REVERSE_STEPS;
     pthread_mutex_lock(&paper_lock);
     if (pen_down && (nx != px || ny != py)) {
         int ddx = nx - px, ddy = ny - py;
@@ -299,14 +315,16 @@ static void write_opc(unsigned char v)
 /* ---- the LH5811 pins ---- */
 static unsigned char pa_pin(void)
 {
-    return (reg[R_OPA] & reg[R_DDA]) | (0xFF & ~reg[R_DDA]);
+    /* PA5 is the PRINT switch (1 in position P), the other inputs are pulled up */
+    unsigned char in = (unsigned char)(sw_print ? 0xFF : 0xDF);
+    return (reg[R_OPA] & reg[R_DDA]) | (in & ~reg[R_DDA]);
 }
 
 static unsigned char pb_pin(void)
 {
-    /* PB2 home sensor, PB6 battery good (0), PB7 feed key released (1),
-       the other inputs 1, as in CE150.vhd */
-    unsigned char in = (unsigned char)(0xBB | (ax < HOME_ZONE ? 0x04 : 0x00));
+    /* PB2 home sensor, PB6 battery good (0), PB7 the feed key (1 when pressed),
+       the other inputs 1 */
+    unsigned char in = (unsigned char)(0x3B | (ax < HOME_ZONE ? 0x04 : 0x00) | (key_feed ? 0x80 : 0x00));
     return (reg[R_OPB] & reg[R_DDB]) | (in & ~reg[R_DDB]);
 }
 
@@ -357,6 +375,12 @@ int ce150_open(const struct ce150_options *opt)
         if (cmt_open(&co) < 0)
             return -1;
     }
+    feed_from = opt->feed_from;
+    feed_to = opt->feed_to;
+    hold_key = opt->hold_key;
+    hold_set = opt->hold_set;
+    sw_print = opt->print_off ? 0 : 1;
+    sw_remote = opt->remote_off ? 0 : 1;
     plotter_reset();
     return 0;
 }
@@ -365,17 +389,30 @@ int ce150_save_svg(const char *file)
 {
     static const char *const cname[4] = { "#000000", "#1030d0", "#109030", "#d02020" };
     FILE *o = fopen(file, "w");
-    int h;
+    int h, ymin, ymax;
     if (!o) {
         fprintf(stderr, "Error: cannot write %s\n", file);
         return -1;
     }
     pthread_mutex_lock(&paper_lock);
     close_seg();
-    h = py + 16;
-    fprintf(o, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" viewBox=\"%d 0 %d %d\">\n"
-               "<rect width=\"100%%\" height=\"100%%\" fill=\"#fffff0\"/>\n",
-            CE150_PAPER_STEPS, h, CE150_PAPER_X0, CE150_PAPER_STEPS, h);
+    /* the sheet covers all the ink and the pen */
+    ymin = 0;
+    ymax = py;
+    for (size_t i = 0; i < nseg; i++) {
+        int lo = segs[i].y0 < segs[i].y1 ? segs[i].y0 : segs[i].y1;
+        int hi = segs[i].y0 < segs[i].y1 ? segs[i].y1 : segs[i].y0;
+        if (lo < ymin)
+            ymin = lo;
+        if (hi > ymax)
+            ymax = hi;
+    }
+    h = ymax + 16 - ymin;
+    fprintf(o, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%d\" height=\"%d\" viewBox=\"%d %d %d %d\">\n"
+               "<rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"%d\" fill=\"#fffff0\"/>\n",
+            CE150_PAPER_STEPS, h, CE150_PAPER_X0, ymin, CE150_PAPER_STEPS, h,
+            CE150_PAPER_X0, ymin, CE150_PAPER_STEPS, h);
+    fprintf(o, "<!-- pen %d %d, %s -->\n", px, py, pen_down ? "down" : "up");
     for (int c = 0; c < 4; c++) {
         int any = 0;
         for (size_t i = 0; i < nseg; i++) {
@@ -429,10 +466,65 @@ size_t ce150_paper_read(size_t from, struct ce150_seg *out, size_t max, int *ppx
     return n;
 }
 
+/* The INT output of the LH5811: IF and MSK. The IF flags are set by hardware
+   events and reset by the program. */
+uint64_t ce150_int_c(uint64_t unused)
+{
+    (void)unused;
+    return (reg[R_IF] & reg[R_MSK] & 0x0F) ? 1 : 0;
+}
+
 unit ce150_tick_c(uint64_t cycles)
 {
+    int k;
     now_cycles += cycles;
+    if (feed_to > feed_from)
+        key_feed = now_cycles >= feed_from && now_cycles < feed_to;
+    if (hold_set && feed_to > feed_from) {
+        int want = now_cycles + 2000000 >= feed_from && now_cycles < feed_to + 2000000;
+        if (want && !hold_down)
+            keys_press(hold_key);
+        else if (!want && hold_down)
+            keys_release(hold_key);
+        hold_down = want;
+    }
+    k = key_feed;
+    /* PB7 is an input (DDB7 = 0): a rising edge sets IF1 */
+    if (k && !key_feed_q && !(reg[R_DDB] & 0x80))
+        reg[R_IF] |= 0x02;
+    key_feed_q = k;
     return UNIT;
+}
+
+void ce150_set_feed(int down)
+{
+    key_feed = down ? 1 : 0;
+}
+
+int ce150_get_feed(void)
+{
+    return key_feed;
+}
+
+void ce150_set_print(int p)
+{
+    sw_print = p ? 1 : 0;
+}
+
+int ce150_get_print(void)
+{
+    return sw_print;
+}
+
+void ce150_set_remote(int on)
+{
+    sw_remote = on ? 1 : 0;
+    cmt_set_remote(sw_remote ? remote0 : 1);
+}
+
+int ce150_get_remote(void)
+{
+    return sw_remote;
 }
 
 unit ce150_reset_c(uint64_t u)
@@ -507,7 +599,7 @@ unit ce150_write_c(uint64_t addr, uint64_t byte)
             else if ((a & 0x04) && !(pa_pin_q & 0x04))
                 remote0 = 0;
             pa_pin_q = a;
-            cmt_set_remote(remote0);
+            cmt_set_remote(sw_remote ? remote0 : 1);
         }
         break;
     default:

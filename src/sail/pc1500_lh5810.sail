@@ -19,6 +19,16 @@ function lh5810_update_int() = {
     pc1500_io.INT = int_now;
 }
 
+// The IRQ input. The INT output of a plugged-in CE-150 is on it. A rising edge
+// sets IF0 (the flag is set whatever MSK).
+function lh5810_set_irq(level) = {
+    if (level == 0b1) & (pc1500_io.IRQ == 0b0) then {
+        pc1500_io.IF[0] = 0b1;
+    };
+    pc1500_io.IRQ = level;
+    lh5810_update_int();
+}
+
 function lh5810_set_pb7(level) = {
     if (level == 0b1) & (pc1500_io.PB7 == 0b0) & (pc1500_io.DDB[7] == 0b0) then {
         pc1500_io.IF[1] = 0b1;
@@ -98,14 +108,14 @@ function lh5810_write(rs, data) = {
 function lh5810_read(rs) = {
     var data : bits(8) = 0xFF; 
     match rs {
-        // High nibble: the live inputs CL1, SD1, PB7 and IRQ (CL1, SD1 and IRQ are 0 here).
+        // High nibble: the live inputs CL1, SD1, PB7 and IRQ (CL1 and SD1 are 0 here).
         0b1010 => {
             if lh5801_ce150() == 0b1 then
                 // With a CE-150: CL1 is the serial clock (CL0 looped back, ce150_cmt.c) and
                 // SD1 is pulled up. The CE-150 ROM times the cassette with them.
-                data = cmt_cl1_c() @ 0b1 @ pc1500_io.PB7 @ 0b0 @ pc1500_io.MSK[3..0]
+                data = cmt_cl1_c() @ 0b1 @ pc1500_io.PB7 @ pc1500_io.IRQ @ pc1500_io.MSK[3..0]
             else
-                data = 0b00 @ pc1500_io.PB7 @ 0b0 @ pc1500_io.MSK[3..0]
+                data = 0b00 @ pc1500_io.PB7 @ pc1500_io.IRQ @ pc1500_io.MSK[3..0]
         }, // MSK register
         0b1011 => data = 0x0 @ pc1500_io.IF[3..0], // IF register
         0b1100 => data = pc1500_io.DDA, // DDA register, direction of the PA port
