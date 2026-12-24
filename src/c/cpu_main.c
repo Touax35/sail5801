@@ -384,6 +384,7 @@ int emulator_thread(void *arg)
      --tram-print FILE a CENTRONICS printer on port B writes the bytes it receives to FILE ("-" is stdout)
      --tram-busy N     the printer is busy N CPU cycles after each byte (default 2600)
      --tram-ack        the printer gives ACKNOWLEDGE (rising edge on CB1) and not BUSY (falling edge)
+     --tram-d64 N FILE a VC 1541 with this D64 image as device N (8 or 9) on port A. The file is changed
      --tram-pins FILE  script of levels that the outside drives: lines "CYCLE NAME LEVEL", NAME is PA0-PA7, PB0-PB7, CA1, CA2, CB1, CB2
      --tram-trace FILE one line for each bus cycle of the module ("-" is stderr)
      --ce150-feed FROM,TO  hold the paper feed key of the CE-150 from cycle FROM to cycle TO
@@ -446,6 +447,13 @@ static int take_host_options(int argc, char *argv[])
             tram_opt.print_file = argv[++i];
         } else if (strcmp(argv[i], "--tram-busy") == 0 && i + 1 < argc) {
             tram_opt.busy = strtoul(argv[++i], NULL, 0);
+        } else if (strcmp(argv[i], "--tram-d64") == 0 && i + 2 < argc) {
+            int dev = atoi(argv[++i]);
+            if (dev != 8 && dev != 9) {
+                fprintf(stderr, "--tram-d64 needs the device number 8 or 9 and a file\n");
+                return 1;
+            }
+            tram_opt.d64[dev - 8] = argv[++i];
         } else if (strcmp(argv[i], "--tram-ack") == 0) {
             tram_opt.ack = 1;
         } else if (strcmp(argv[i], "--tram-pins") == 0 && i + 1 < argc) {
@@ -566,7 +574,7 @@ int main(int argc, char *argv[])
         if (tram_open(&tram_opt) < 0)
             return 1;
         lh5801_set_tram(1);
-    } else if (tram_opt.rom || tram_opt.print_file || tram_opt.busy || tram_opt.ack || tram_opt.pins_file || tram_opt.trace) {
+    } else if (tram_opt.rom || tram_opt.print_file || tram_opt.busy || tram_opt.ack || tram_opt.pins_file || tram_opt.trace || tram_opt.d64[0] || tram_opt.d64[1]) {
         fprintf(stderr, "The --tram-* options need --tram\n");
         return 1;
     }

@@ -80,8 +80,10 @@ CE150_ROM ?= ../lhconf/rom/ce150/CE-150.ROM
 # TRAM=1 plugs in the TRAMsoft Parallel/Floppy Interface (build tram.rom in ../tram5801 first).
 TRAM ?= 0
 TRAM_ROM ?= ../tram5801/build/tram.rom
+TRAM_D64_8 ?=
+TRAM_D64_9 ?=
 CE150_SVG ?=
-RUN_OPTS := $(if $(filter 1,$(TRAM)),--tram --tram-rom $(TRAM_ROM)) $(if $(filter 1,$(CE150)),--ce150 --ce150-rom $(CE150_ROM) $(if $(CE150_SVG),--printer-svg $(CE150_SVG))) $(if $(filter 1,$(CE158)),--ce158 $(CE158_ROM_OPTS) --serial-pty $(CE158_LINK)) $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
+RUN_OPTS := $(if $(filter 1,$(TRAM)),--tram --tram-rom $(TRAM_ROM) $(if $(TRAM_D64_8),--tram-d64 8 $(TRAM_D64_8)) $(if $(TRAM_D64_9),--tram-d64 9 $(TRAM_D64_9))) $(if $(filter 1,$(CE150)),--ce150 --ce150-rom $(CE150_ROM) $(if $(CE150_SVG),--printer-svg $(CE150_SVG))) $(if $(filter 1,$(CE158)),--ce158 $(CE158_ROM_OPTS) --serial-pty $(CE158_LINK)) $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
 
 SAIL_DIR ?= $(shell opam var sail:share 2>/dev/null)
 SAIL ?= $(shell opam var sail:bin 2>/dev/null)/sail
@@ -246,7 +248,13 @@ $(B)/emu/cpu_sail.c: $(SAIL_SOURCES) Makefile model.mk
 	@mkdir -p $(B)/emu
 	SAIL_DIR=$(SAIL_DIR) $(SAIL) $(SAIL_FLAGS) -o $(B)/emu/cpu_sail src/sail/pc1500.sail
 
-$(EMU): $(B)/emu/cpu_sail.c $(wildcard src/c/*.c) $(HEADERS)
+# The microprogram of the VC 1541 drives (--tram-d64). Without ../pc1500 the array is empty.
+VC1541_DIR ?= ../pc1500/devices/vc1541
+$(B)/emu/vc_ucode.h: tools/gen_vc_ucode.py $(wildcard $(VC1541_DIR)/ucode/dos.uc $(VC1541_DIR)/tools/vcasm.py)
+	@mkdir -p $(B)/emu
+	python3 tools/gen_vc_ucode.py $(VC1541_DIR) $@
+
+$(EMU): $(B)/emu/cpu_sail.c $(B)/emu/vc_ucode.h $(wildcard src/c/*.c) $(HEADERS)
 	$(CC) $(CFLAGS) $(C_DEFINES) $(INCLUDES) $(SDL_CFLAGS) $(SVG_CFLAGS) -I$(B)/emu $(B)/emu/cpu_sail.c src/c/*.c $(SAIL_LIB_SRC) $(SDL_LIBS) $(SVG_LIBS) $(LIBS) -o $@
 
 # Model for the tests: the same Sail options as uCsim (prefix lh_).

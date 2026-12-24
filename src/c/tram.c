@@ -27,7 +27,9 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
    CB2 follows a write of OPB.
 
    Far ends: a CENTRONICS printer on port B (--tram-print), a script of pin levels
-   (--tram-pins), and later the VC 1541 drives on port A. */
+   (--tram-pins), and two VC 1541 drives on port A (--tram-d64, tram_iec.c): PA0 pulls
+   ATN low, PA1 pulls CLK low, PA2 pulls DATA low, a 1 on PA6 or PA7 means that CLK or
+   DATA is low. */
 
 #define _XOPEN_SOURCE 600
 #define _DEFAULT_SOURCE
@@ -37,6 +39,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 
 #include "cpu_rts.h"
 #include "tram.h"
+#include "tram_iec.h"
 
 #define ROM_SIZE 0x2000u
 #define RAM_SIZE 0x0800u
@@ -71,6 +74,10 @@ static unsigned long prn_busy;
 static int prn_ack;
 static uint64_t prn_until;              /* the printer is busy until this cycle */
 static int prn_on;
+
+/* ---- the drives on port A ---- */
+static int iec_on;
+static unsigned iec_part;               /* tenths of a CPU cycle: 13 make 1 us at 1.3 MHz */
 
 /* ---- the pin script: "CYCLE NAME LEVEL" for each event ---- */
 struct ev { uint64_t at; int pin; int lvl; };
@@ -395,6 +402,16 @@ unit tram_tick_c(uint64_t cycles)
         edge(CB1, cb1_before, level(CB1));
     handshake_end(0);
     handshake_end(1);
+    if (iec_on) {
+        unsigned host = (unsigned)(reg[R_OPA] & reg[R_DDA]) & (IEC_ATN | IEC_CLK | IEC_DATA);
+        unsigned lines = 7;
+        iec_part += (unsigned)cycles * 10;
+        if (iec_part < 13)
+            return UNIT;
+        for (; iec_part >= 13; iec_part -= 13)
+            lines = tram_iec_us(host);
+        ext_pa = (unsigned char)((ext_pa & 0x3F) | (lines & IEC_CLK ? 0 : 0x40) | (lines & IEC_DATA ? 0 : 0x80));
+    }
     return UNIT;
 }
 
@@ -408,6 +425,8 @@ unit tram_reset_c(uint64_t u)
     out_lvl[0] = out_lvl[1] = 1;
     pulse_end[0] = pulse_end[1] = 0;
     reset_at = now + RESET_DELAY;
+    if (iec_on)
+        tram_iec_reset();       /* RS1 is the RESET line of the drives */
     return UNIT;
 }
 
@@ -436,6 +455,11 @@ int tram_open(const struct tram_options *opt)
         prn_ack = opt->ack;
         prn_until = 0;
     }
+    if (opt->d64[0] || opt->d64[1]) {
+        if (tram_iec_open(opt->d64[0], opt->d64[1]) < 0)
+            return -1;
+        iec_on = 1;
+    }
     if (opt->pins_file && load_pins(opt->pins_file) < 0)
         return -1;
     if (opt->trace) {
@@ -450,6 +474,9 @@ int tram_open(const struct tram_options *opt)
 
 void tram_close(void)
 {
+    if (iec_on)
+        tram_iec_close();
+    iec_on = 0;
     if (prn && prn != stdout)
         fclose(prn);
     prn = NULL;

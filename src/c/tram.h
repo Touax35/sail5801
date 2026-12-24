@@ -23,6 +23,7 @@ struct tram_options {
     unsigned long busy;     /* printer busy time after a byte, in CPU cycles */
     int ack;                /* the printer gives ACKNOWLEDGE (rising edge) and not BUSY (falling edge) */
     const char *pins_file;  /* script of pin events (see tram.c), NULL: none */
+    const char *d64[2];     /* disk images of device 8 and 9 on the serial bus of port A, NULL: none */
     const char *trace;      /* NULL: no trace. "-" is stderr. A line for each bus cycle of the module */
 };
 
