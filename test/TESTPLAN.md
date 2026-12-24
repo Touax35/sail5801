@@ -14,6 +14,8 @@ This file gives what the tests cover and what they do not cover. `test/README.md
 
 `make test` runs the two configurations and the instruction table check.
 
+The session tests (`make test-ce150`, `make test-ce150-cassette`, `make test-microsd`) cover the PC-1500 board and some devices. See `README.md`.
+
 ## Covered
 
 - Each instruction of the manual has a case, with the exceptions in "Not covered". For the instructions with many addressing forms, the cases do not use each register with each form: the X form has the flag cases, and the Y, U, `(ab)` and ME1 forms have one case each or less.
@@ -37,7 +39,9 @@ This file gives what the tests cover and what they do not cover. `test/README.md
 | `ITA` with a value other than FF | The runner connects nothing to the IN port. |
 | Timer phase after `AM0`/`AM1` | The manual does not say whether loading TM restarts the φF divider. The model keeps the divider running. |
 | Interrupts | `interrupt.lht` follows Chapter 2, section 2-3-2, which is not yet in `doc/`. Not tested: a request that arrives during a program, and MI from the LH5810. |
-| PC-1500 address decoder, LH5810 | The runner uses a flat memory. |
+| PC-1500 address decoder, LH5810 | The runner uses a flat memory. Only the session tests use them, and they do not check each address or register. |
+| CE-155, CE-158 | No test here. `lhconf` `make sail` uses them. |
+| Card faults of the microSD model | The model has none. The VHDL card model has them. |
 | PC-1500 emulator (keyboard, mouse, ON/BREAK, ALL RESET, window drawing) | Needs the ROM and a window. Tested by hand only. |
 | Trace comparison with PockEmul (`LOG_LEVEL_ALL=1`) | Needs a reference trace and a ROM. |
 

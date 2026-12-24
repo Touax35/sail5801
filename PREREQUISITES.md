@@ -7,6 +7,8 @@ This page lists what you need to install to build and run `sail5801`. Which item
 | `make test`, `make list`, `make isa`, `make isa-check` | [Core](#core) only |
 | `make run`, `make build` (the PC-1500 emulator) | Core + [Emulator](#emulator) |
 | `LOG_LEVEL_ALL=1` | Core + Emulator + a [PockEmul trace](#optional) |
+| `make test-microsd` | Core + Emulator, Python 3, `dosfstools` (`mkfs.fat`, `fsck.fat`), `mtools` |
+| `make test-ce150`, `make test-ce150-cassette` | Core + Emulator, Python 3 |
 
 The versions are the ones this repository is built and tested with, on macOS (Apple silicon). Older or newer versions can work but are untested.
 
@@ -46,7 +48,7 @@ zlib is not needed. The Makefile links `-lz`, but no source and no file of the S
 
 If it finds none, the labels fall back to SDL's built-in debug text.
 
-`stb_truetype.h` (v1.26, public domain or MIT) is vendored in `src/c/`. You do not install it.
+`stb_truetype.h` (v1.26, public domain or MIT, slightly modified by Dear ImGui) is vendored in `src/c/`. You do not install it.
 
 ## Optional
 
@@ -63,6 +65,7 @@ If it finds none, the labels fall back to SDL's built-in debug text.
 ```sh
 xcode-select --install                 # cc, make
 brew install opam gmp z3 pkg-config sdl3 librsvg
+brew install dosfstools mtools        # make test-microsd only
 opam init                              # once
 opam switch create 5.1.0               # or any switch with a recent OCaml
 eval $(opam env)
@@ -78,6 +81,7 @@ opam install sail
 sudo apt-get install libsdl3-dev       # emulator only. If your system has no package, build SDL3 from source
 sudo apt-get install librsvg2-dev      # emulator only
 sudo apt-get install fonts-liberation  # emulator labels
+sudo apt-get install dosfstools mtools python3  # make test-microsd only
 ```
 
 ## Checking the installation

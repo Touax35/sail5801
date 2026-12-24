@@ -42,9 +42,24 @@ The runner exits with one of these statuses:
 | `cases-v/*.lht` | The instructions that `V_REGISTER=1` adds. Only for `V_REGISTER=1`. |
 | `selftest/must_fail.lht` | Cases that the runner must reject. |
 | `lh5801-regress.py` | The SDCC regression on uCsim (`make regress`). Not part of `make test`. See below. |
+| `ce150_sessions.sh` | BASIC sessions on the CE-150 (`make test-ce150`). |
+| `ce150_cassette.sh` | `CSAVE` and `CLOAD` sessions (`make test-ce150-cassette`). |
+| `microsd_sessions.py`, `microsd_lib.py` | BASIC sessions on the microSD interface (`make test-microsd`). |
 | `TESTPLAN.md` | What the tests cover and what they do not cover. |
 
 The runner links the same files as uCsim: the generated model, `src/ucsim/lh5801_model.c`, `src/ucsim/rts_stub.c` and `src/c/cpu_mem.c`. The build output of each combination of options goes to `build/<options>/`.
+
+## Session tests
+
+These tests run BASIC sessions on the PC-1500 emulator without a window. They need the emulator, so SDL3 and librsvg, and the ROMs in `../lhconf/rom`. They are not part of `make test`. A test that lacks a file or a program prints `SKIP` and succeeds, so read the output.
+
+| Command | What it checks | Needs also |
+|---|---|---|
+| `make test-microsd` | Directory, load, save, verify, card commands, errors, limits of the card. Each card image is checked with `fsck.fat` | `dosfstools`, `mtools` |
+| `make test-ce150` | `LPRINT`, `COLOR`, `GRAPH`, `LINE`, `LF`: the colors and the box of the drawing | `python3` |
+| `make test-ce150-cassette` | A program saved to a `.cmt` and a `.wav` file, then loaded | `unzip` and `../www.pc1500.com/hanoi.zip` for one more case |
+
+To run some microSD sessions only, give their names: `test/microsd_sessions.py copy rename`.
 
 ## Write a test
 

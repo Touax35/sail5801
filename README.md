@@ -5,6 +5,35 @@ A model of the Sharp LH5801 microprocessor, the CPU of the Sharp PC-1500 pocket 
 SPDX-License-Identifier: GPL-3.0-or-later
 Copyright (C) 2026 Lionel Tchernatinsky
 
+## How to start
+
+This gives you a PC-1500 on your screen. The commands are for macOS. For Debian or Ubuntu, see [PREREQUISITES.md](PREREQUISITES.md).
+
+1. Install the programs. Do this once:
+
+   ```sh
+   xcode-select --install
+   brew install opam gmp z3 pkg-config sdl3 librsvg
+   opam init
+   opam switch create 5.1.0
+   eval $(opam env)
+   opam install sail
+   ```
+
+2. Make sure that the repository `lhconf` is next to `sail5801`. It holds the PC-1500 ROM.
+3. In `sail5801`, build and start:
+
+   ```sh
+   make run
+   ```
+
+4. The window shows `NEW0?:CHECK`. Press F12 (the ON key), then Delete. Type `NEW0` and press Return.
+5. Type `PRINT 6*7` and press Return. The display shows 42.
+
+Tab is the PC-1500 SHIFT key. F7 is CL. Ctrl+F12 resets the machine. Close the window to quit. All keys are in [Keys](#keys).
+
+For a printer, a serial line, a microSD card or more memory, see the [user guide](doc/project/user-guide.md).
+
 ## Strict model and extensions
 
 With no build option, the model is strictly the LH5801 of the *Sharp pocket computer PC-1500 Technical Reference Manual*. An opcode that the manual does not give is not an instruction: the decoder gives `INV`, and the step returns 0 cycles.
@@ -34,7 +63,10 @@ Each combination of options has its own directory in `build/`: `build/strict`, `
 ## Use
 
 ```bash
-make test                  # all tests. Needs no SDL and no ROM
+make test                  # all tests of the CPU model. Needs no SDL and no ROM
+make test-microsd          # microSD sessions (ROMs, dosfstools, mtools)
+make test-ce150            # CE-150 printer sessions (ROMs)
+make test-ce150-cassette   # CE-150 cassette sessions (ROMs)
 make list                  # instruction table of the strict CPU, as CSV
 make list V_REGISTER=1     # instruction table with the V register
 make run                   # build and run the PC-1500 emulator (strict CPU)
@@ -52,12 +84,15 @@ make help
 |---|---|
 | `src/sail/` | The Sail model, in three parts. The LH5801: `cpu_*.sail` (`cpu_core_h.sail` and `cpu_core.sail` list them. `cpu_model.sail` has the functions that C hosts call). The buses: `bus_flat.sail`, and the PC-1500 in `pc1500_*.sail` (address decoder, LH5810, display, ALL RESET, run loop). The top files: `lh5801.sail` (LH5801 on the flat bus), `pc1500.sail` (the emulator), `list.sail` (the instruction table). |
 | `model.mk` | The top file and the `--c-preserve` list of the flat-bus model, read by this Makefile and by uCsim's `Makefile.in`. |
-| `src/c/` | The SDL3 PC-1500 emulator: The files are:<br>`cpu_main.c`: window, events, host key mapping, and the host options (`--ce155`, `--ce158`, `--xram`, `--turbo`, `--load`, `--headless`, `--type`).<br>`ce158.c`: the CE-158 ROM, UART and serial link.<br>`ce150.c`, `ce150_view.c`: the CE-150 ROM, LH5811, plotter model and paper window.<br>`pc1500_view.c`: drawing of the display and the keyboard.<br>`pc1500_font.c`: TrueType text, with the vendored `stb_truetype.h` (public domain or MIT).<br>`pc1500_keys.c`: key matrix, tap queue, ON and ALL RESET.<br>`cpu_rts.c`: hooks between the model and the emulator. |
+| `src/c/` | The SDL3 PC-1500 emulator: The files are:<br>`cpu_main.c`: window, events, host key mapping, and the host options (`--ce155`, `--ce158`, `--xram`, `--turbo`, `--load`, `--headless`, `--type`).<br>`ce158.c`: the CE-158 ROM, UART and serial link.<br>`ce150.c`, `ce150_view.c`: the CE-150 ROM, LH5811, plotter model and paper window.<br>`ce150_cmt.c`, `ce150_wav.c`: the CE-150 cassette and its `.wav` files.<br>`microsd.c`: the microSD interface (ROM, LH5810, SPI port, RAM, SD card).<br>`pc1500_view.c`: drawing of the display and the keyboard.<br>`pc1500_font.c`: TrueType text, with the vendored `stb_truetype.h` (public domain or MIT).<br>`pc1500_keys.c`: key matrix, tap queue, ON and ALL RESET.<br>`cpu_rts.c`: hooks between the model and the emulator. |
 | `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`), and the stubs of the emulator's host functions (`rts_stub.c`). uCsim and the tests use it. See [uCsim interface](#ucsim-interface). |
 | `doc/` | The instruction descriptions of the Sharp manual, transcribed. |
+| `doc/project/` | Requirements, specification, design, guides, test report, maintenance. |
 | `ISA/` | The instruction tables: `lh5801.csv` (strict) and `lh5801v.csv` (`V_REGISTER=1`). |
 | `test/` | The tests. See `test/README.md`. |
 | `PERFORMANCE.md` | Speed of the model: measurements, causes, what was done and the next steps. |
+
+Requirements, specification, design, user guide, application manual, test report and maintenance are in [doc/project/](doc/project/README.md).
 
 ## Known differences from the manual
 
@@ -84,7 +119,7 @@ make help
 - `lh5801_step` serves a pending interrupt request first (IR0, or IR1 and IR2 when IE is set), then runs the instruction at the vector. The cycles it returns are those of the instruction. After `HLT`, a step that acknowledges no interrupt fetches nothing and returns 1.
 - `rts_stub.c` stands in for the emulator's host functions. Its `host_poll_c` returns 0: no ON key, no ALL RESET. Its `host_mem_ready_c` does nothing: uCsim loads its image itself.
 - The flat bus has no PC-1500 hardware: no address decoder, no LH5810, no display. The IN port hook always receives 00 as the column select, so `lh5801_key_matrix` never reports a key (uCsim's `KEY` register has no effect). This was already so before the CPU/board split.
-- `lh5801_model_init` writes the PC-1500 start image (FF, and 00 at 7600H-7FFFH) through the memory hooks, as the emulator's `mem_init` does.
+- `lh5801_model_init` writes the PC-1500 start image (FF, and 00 at 7C01H-7FFFH) through the memory hooks, as the emulator's `mem_init` does.
 
 After a change to these files or to the Sail model, do these steps:
 
@@ -92,7 +127,7 @@ After a change to these files or to the Sail model, do these steps:
 2. Run its tests: `gmake -C ../ucsim5801/build/src/sims/lh5801.src/test`. They need GNU make 4 (macOS's `make` 3.81 rejects `-Otarget`). A test that fails prints its difference from `baseline/`.
 3. Run the SDCC smoke regression on it: `make regress` (`test/lh5801-regress.py --smoke`). The report is in `build/regression-report/`. It takes the compiler and the test cases from the SDCC tree in `../../CCLH5801`. It takes the simulator from `ucsim5801`. `LH5801_SDCC_ROOT` and `--ucsim PATH` change these places.
 
-`make test` does not build uCsim, and does not run `make regress`.
+`make test` does not build uCsim, and does not run `make regress` or the session tests.
 
 ## PC-1500 emulator
 
@@ -113,6 +148,7 @@ Optional, off by default:
 
 - A CE-158 RS-232C and printer interface (`--ce158`, or `make run CE158=1`). See "CE-158" below.
 - A CE-150 color graphic printer (`--ce150`, or `make run CE150=1`). See "CE-150" below.
+- A microSD card interface (`--microsd`, or `make run MICROSD=1`). It is not a Sharp product. See "microSD" below.
 
 The LH5810 serial receiver, the printer (except with a CE-150) and the battery indicator are not emulated. With a CE-150 the serial transmitter, the F and G registers and the CL1 clock are (cassette, see "CE-150" below). Of the uPD1990AC clock chip, only its TP output is: a 64 Hz square wave on LH5810 PB5. The ROM counts its edges to measure time. The date and the time are not emulated.
 
@@ -135,6 +171,9 @@ The emulator takes these options before the Sail options (`-b`, ...):
 | `--tape-out FILE` | | The cassette that `CSAVE` writes: a `.wav` sound file if the name ends in `.wav`, else a `.cmt` tape file. Written at exit |
 | `--tape-rate N` | | Sample rate of a `.wav` output. The default is 11025 |
 | `--printer-out FILE` | | Write the plotter packets of `pc1500/devices/ce150/doc/CE150_link.md` to FILE (`-` is stdout) |
+| `--microsd` | `MICROSD=1` | Plug in the microSD interface. Not with `--xram` |
+| `--microsd-card FILE` | `MICROSD_CARD=FILE` | The card image (FAT32). The emulator changes it. Without it, the slot is empty. Needs `--microsd` |
+| `--microsd-rom-low FILE`, `--microsd-rom-high FILE` | | The two 8 KB ROM banks (PU = 0, PU = 1). The default is in `../lhconf/rom/microsd1500/` |
 | `--ce158` | `CE158=1` | Plug in the CE-158 (RS-232C). The serial line is a pseudo-terminal |
 | `--ce158-rom-low FILE` | `CE158_ROM_LOW=FILE` | The 8 KB low bank of the CE-158 ROM (PU = 0). The default is `../lhconf/rom/ce158/CE-158_ROM_SPV_RPU_LOW.bin` |
 | `--ce158-rom-high FILE` | `CE158_ROM_HIGH=FILE` | The 8 KB high bank of the CE-158 ROM (PU = 1). The default is `../lhconf/rom/ce158/CE-158_ROM_SPV_SPU_HIGH.bin` |
@@ -268,6 +307,19 @@ make run CE150=1   (add --tape-in FILE.wav to the command line to CLOAD a progra
 ```
 
 `make test-ce150-cassette` saves a program to a `.cmt` file and to a `.wav` file, loads each in a new session, and compares the program memory. If `../www.pc1500.com/hanoi.zip` is there, it also loads that sound file. `CE150_TRACE=1` prints the writes to the serial registers and the motor relay.
+
+### microSD
+
+`--microsd` plugs in the microSD interface of `pc1500/devices/microsd1500`. Its ROM is two 8 KB banks at 8000H-9FFFH (ME0) while the PV flip-flop is low, and PU chooses the bank. Its LH5810 is at 9000H-97FFH (ME1) and 2 KB of RAM is at 9800H-9FFFH (ME1). The card is an SDHC card in SPI mode on an image file. It works with a CE-150 and a CE-158.
+
+```
+mkfs.fat -F 32 -n PC1500 -C card.img 40960
+make run MICROSD=1 MICROSD_CARD=card.img
+```
+
+The BASIC commands are `DIR`, `DSAVE`, `DLOAD`, `DVERIFY`, `DCHAIN`, `DCMD`, `DFRE`, `DSTAT$` and `DIR$`. Data files (`OPEN`, `PRINT #-15`) and the `P` and `V` forms are not done yet. See `doc/project/user-guide.md` and `pc1500/devices/microsd1500/README.md`.
+
+`make test-microsd` runs BASIC sessions on card images and checks each volume with `fsck.fat`. Card faults are not modelled.
 
 ### Window
 
