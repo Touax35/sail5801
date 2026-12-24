@@ -47,6 +47,11 @@ uint64_t lh5801_ce158(uint64_t unit);
    decode. Sail calls lh5801_ce150(). */
 void lh5801_set_ce150(int on);
 uint64_t lh5801_ce150(uint64_t unit);
+/* Non-zero: the microSD interface is plugged in (ROM and RAM at 8000H-9FFFH
+   while PV is low, LH5810 in ME1 C000H-CFFFH, src/sail/pc1500_microsd.sail).
+   Only used by the PC-1500 decode. Sail calls lh5801_microsd(). */
+void lh5801_set_microsd(int on);
+uint64_t lh5801_microsd(uint64_t unit);
 /* IN port value for one key code (uCsim KEY register). */
 uint64_t lh5801_key_matrix(uint64_t key, uint64_t pa);
 

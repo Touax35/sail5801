@@ -32,6 +32,7 @@ function pc1500_all_reset() = {
     cpu_reset_pin();
     lh5810_reset();
     if lh5801_ce150() == 0b1 then ce150_reset_c();
+    if lh5801_microsd() == 0b1 then microsd_reset();
 }
 
 // The PockEmul trace (LOG_LEVEL_ALL): main opens it before the first
@@ -151,6 +152,10 @@ function main() = {
     pc1500_io.IRQ = 0b0;
     rtc_tp_count = 0;
     lh5810_reset();
+    microsd_io.OPC = 0x00;
+    microsd_rx = 0xFF;
+    microsd_crc = 0x0000;
+    microsd_reset();
     cpu.PC = bus_read(ME0, 0xFFFE) @ bus_read(ME0, 0xFFFF);
     cpu_run(16777216);  // (0x0000000001000000);
     print("Info: (main.sail) lh5801 quitting\n");

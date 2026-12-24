@@ -52,10 +52,11 @@ make help
 |---|---|
 | `src/sail/` | The Sail model, in three parts. The LH5801: `cpu_*.sail` (`cpu_core_h.sail` and `cpu_core.sail` list them. `cpu_model.sail` has the functions that C hosts call). The buses: `bus_flat.sail`, and the PC-1500 in `pc1500_*.sail` (address decoder, LH5810, display, ALL RESET, run loop). The top files: `lh5801.sail` (LH5801 on the flat bus), `pc1500.sail` (the emulator), `list.sail` (the instruction table). |
 | `model.mk` | The top file and the `--c-preserve` list of the flat-bus model, read by this Makefile and by uCsim's `Makefile.in`. |
-| `src/c/` | The SDL3 PC-1500 emulator: The files are:<br>`cpu_main.c`: window, events, host key mapping, and the host options (`--ce155`, `--ce158`, `--xram`, `--turbo`, `--load`, `--headless`, `--type`).<br>`ce158.c`: the CE-158 ROM, UART and serial link.<br>`ce150.c`, `ce150_view.c`: the CE-150 ROM, LH5811, plotter model and paper window.<br>`pc1500_view.c`: drawing of the display and the keyboard.<br>`pc1500_font.c`: TrueType text, with the vendored `stb_truetype.h` (public domain or MIT).<br>`pc1500_keys.c`: key matrix, tap queue, ON and ALL RESET.<br>`cpu_rts.c`: hooks between the model and the emulator. |
+| `src/c/` | The SDL3 PC-1500 emulator: The files are:<br>`cpu_main.c`: window, events, host key mapping, and the host options (`--ce155`, `--ce158`, `--xram`, `--turbo`, `--load`, `--headless`, `--type`).<br>`ce158.c`: the CE-158 ROM, UART and serial link.<br>`ce150.c`, `ce150_view.c`: the CE-150 ROM, LH5811, plotter model and paper window.<br>`microsd.c`: the card of the microSD interface.<br>`pc1500_view.c`: drawing of the display and the keyboard.<br>`pc1500_font.c`: TrueType text, with the vendored `stb_truetype.h` (public domain or MIT).<br>`pc1500_keys.c`: key matrix, tap queue, ON and ALL RESET.<br>`cpu_rts.c`: hooks between the model and the emulator. |
 | `src/ucsim/` | The C interface that steps the model one instruction at a time (`lh5801_model.h`), and the stubs of the emulator's host functions (`rts_stub.c`). uCsim and the tests use it. See [uCsim interface](#ucsim-interface). |
 | `doc/` | The instruction descriptions of the Sharp manual, transcribed. |
 | `ISA/` | The instruction tables: `lh5801.csv` (strict) and `lh5801v.csv` (`V_REGISTER=1`). |
+| `microsd/` | The ROM of the microSD interface: LH5801 sources and the image `microsd1500.rom`. |
 | `test/` | The tests. See `test/README.md`. |
 | `PERFORMANCE.md` | Speed of the model: measurements, causes, what was done and the next steps. |
 
@@ -113,6 +114,7 @@ Optional, off by default:
 
 - A CE-158 RS-232C and printer interface (`--ce158`, or `make run CE158=1`). See "CE-158" below.
 - A CE-150 color graphic printer (`--ce150`, or `make run CE150=1`). See "CE-150" below.
+- A microSD interface with a FAT32 card (`--microsd IMAGE`, or `make run MICROSD=IMAGE`). See "microSD interface" below.
 
 The LH5810 serial receiver, the printer (except with a CE-150) and the battery indicator are not emulated. With a CE-150 the serial transmitter, the F and G registers and the CL1 clock are (cassette, see "CE-150" below). Of the uPD1990AC clock chip, only its TP output is: a 64 Hz square wave on LH5810 PB5. The ROM counts its edges to measure time. The date and the time are not emulated.
 
@@ -143,6 +145,9 @@ The emulator takes these options before the Sail options (`-b`, ...):
 | `--serial-in FILE` | | Bytes that the CE-158 receives first, before the host link |
 | `--serial-out FILE` | | Write the bytes that the CE-158 sends to FILE (`-` is stdout) |
 | `--serial-baud N` | | Receive speed of the serial line. The default is 1200 |
+| `--microsd IMAGE` | `MICROSD=IMAGE` | Plug in the microSD interface with this card image, or without a card if IMAGE is `none`. Not with `--xram` |
+| `--microsd-rom FILE` | `MICROSD_ROM=FILE` | The ROM of the interface. The default is `microsd/microsd1500.rom` |
+| `--microsd-read-only` | | The card refuses each write |
 | `--turbo` | `TURBO=1` | Run as fast as the host can. Without it, the CPU runs at its 1.3 MHz clock |
 | `--load ADDR,FILE` | `LOAD=ADDR,FILE ...` | Write FILE into memory (ME0) at ADDR before the first instruction. Up to 8 |
 
@@ -170,6 +175,7 @@ In the `--type` text:
 | `\c` | CL |
 | `\m` | SML (small letters on or off) |
 | `\p` | MODE (RUN or PRO) |
+| `\v` | RESERVE mode on or off (SHIFT, then MODE) |
 | `\1` to `\6` | F1 to F6 |
 | `\w` | Wait about 1 million instructions |
 | `\s` | Make the `--serial-in` bytes available. If the text has `\s`, the CE-158 receives nothing from the file before it. That is what a host does when it sends after a command has started |
@@ -268,6 +274,49 @@ make run CE150=1   (add --tape-in FILE.wav to the command line to CLOAD a progra
 ```
 
 `make test-ce150-cassette` saves a program to a `.cmt` file and to a `.wav` file, loads each in a new session, and compares the program memory. If `../www.pc1500.com/hanoi.zip` is there, it also loads that sound file. `CE150_TRACE=1` prints the writes to the serial registers and the motor relay.
+
+### microSD interface
+
+`--microsd IMAGE` plugs in a microSD interface. It is a design of its own, not a Sharp product. BASIC gets commands to save and load files on a FAT32 card. The names and the arguments follow the floppy interface of TRAMsoft.
+
+```
+truncate -s 64M card.img
+mkfs.fat -F 32 -s 1 -n PC1500 card.img
+make run MICROSD=card.img
+```
+
+A PC can read and write the image too, for example with mtools (`mcopy -i card.img PROG.BAS ::`), but not while the emulator runs.
+
+| Command | Effect |
+|---|---|
+| `DSAVE "name"` | Save the program. In RESERVE mode, save the reserve memory |
+| `DSAVE M "name",begin,end[,start]` | Save memory |
+| `DLOAD "name"` | Load a program, or in RESERVE mode the reserve memory |
+| `DLOAD M "name"[,begin]` | Load memory. Without `begin`, a file with a start address then runs |
+| `DVERIFY` | As `DLOAD`, but compare with the memory |
+| `DCHAIN "name"[,line]` | In a program: load another program and run it. The variables stay |
+| `DIR` | Show the files one by one: ENTER for the next, another key to stop |
+| `DIR$ n` | The line of file n. 0 is the volume label, and the line after the last file is the free space |
+| `DFRE 0` | The free space in KB |
+| `DSTAT$` | The result of the last command, such as `62,FILE NOT FOUND,18,00` |
+| `DCMD "S:name"`, `DCMD "R:new=old"` | Delete files, rename a file. `S:` takes `*` and `?` |
+| `DCMD "I"`, `DEFDISK 0` | Start the card again. Accepted, no effect |
+
+Names are 8.3 names in the root folder. An error is one of ERROR 128 (other file type, or DVERIFY found a difference), 129 (not enough memory), 130 (reading), 131 (writing) and 132 (no card). `DSTAT$` tells more. Files start with the 27-byte header that the CE-158 uses.
+
+The hardware, in `src/sail/pc1500_microsd.sail`:
+
+| Addresses | Contents |
+|---|---|
+| ME0 8000H-99FFH, PV low | ROM (6.5 KB): `microsd/`. The table of the commands is at 8800H, table number 15 |
+| ME0 9A00H-9FFFH, PV low | RAM (1.5 KB): two sector buffers and the variables |
+| ME1 C000H-CFFFH | An LH5810. A serial port for the card is connected to its ports |
+
+These addresses are free beside a CE-150 and a CE-158. The serial port sends the byte of port B when PC2 changes and gives the answer on port A. PC0 selects the card, PC1 is the high speed, PC3 clears the CRC, CL1 tells that the CRC is right, and IRQ that the byte is done. In the model a byte takes no time.
+
+The card (`src/c/microsd.c`) is an SDHC card in SPI mode. It knows CMD0, 8, 13, 16, 17, 24, 55, 58, 59 and ACMD41.
+
+`make test-microsd` runs BASIC sessions without a window and checks the display and the card image (`fsck.fat`). It takes about 3 minutes and needs the PC-1500 ROM, dosfstools and mtools. To build the ROM again after a change, run `make -C microsd`. It needs `as5801` and `aslink` of ASLH5801.
 
 ### Window
 

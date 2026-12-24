@@ -42,6 +42,7 @@ The runner exits with one of these statuses:
 | `cases-v/*.lht` | The instructions that `V_REGISTER=1` adds. Only for `V_REGISTER=1`. |
 | `selftest/must_fail.lht` | Cases that the runner must reject. |
 | `lh5801-regress.py` | The SDCC regression on uCsim (`make regress`). Not part of `make test`. See below. |
+| `microsd_sessions.py` | BASIC sessions with the microSD interface (`make test-microsd`). Not part of `make test`: it needs the PC-1500 ROM. |
 | `TESTPLAN.md` | What the tests cover and what they do not cover. |
 
 The runner links the same files as uCsim: the generated model, `src/ucsim/lh5801_model.c`, `src/ucsim/rts_stub.c` and `src/c/cpu_mem.c`. The build output of each combination of options goes to `build/<options>/`.
