@@ -25,8 +25,8 @@ function bus_data(me, addr) = {
         CE158_IO(addr_region) => ce158_read_c(cpu.PU, 0b1, addr_region), // ME1
         CE150_ROM(addr_region) => ce150_read_c(0b0, addr_region), // ME0
         CE150_IO(addr_region) => ce150_read_c(0b1, addr_region), // ME1
-        TRAM_ROM(addr_region) => tram_read_c(0b0, addr_region), // ME0
-        TRAM_IO(addr_region) => tram_read_c(0b1, addr_region), // ME1
+        MICROSD_ROM(addr_region) => microsd_read_c(cpu.PU, 0b0, addr_region), // ME0
+        MICROSD_IO(addr_region) => microsd_read_c(cpu.PU, 0b1, addr_region), // ME1
         OPEN_BUS() => 0xFF,
     }
 }
@@ -52,8 +52,8 @@ function bus_store(me, addr, data) = {
         CE150_IO(addr_region) => {
             ce150_write_c(addr_region, data);
         },
-        TRAM_IO(addr_region) => {
-            tram_write_c(addr_region, data);
+        MICROSD_IO(addr_region) => {
+            microsd_write_c(addr_region, data);
         },
         _ => { print(""); /* ignore writes */ }
     };
@@ -113,12 +113,12 @@ function decode_region(cs, me, addr) = {
         // The CE-150 LH5811: B000H-BFFFH in ME1.
         else if (lh5801_ce150() == 0b1) & (me == ME1) & (addr[15..12] == 0xB) then
             CE150_IO(addr)
-        // The TRAM ROM: 8 KB at 8000H-9FFFH while PV is clear.
-        else if ((lh5801_tram() == 0b1) & (me == ME0) & (cpu.PV == 0b0) & (addr[15..13] == 0b100)) then
-            TRAM_ROM(addr)
-        // The TRAM LH5811, TRAMCTL and RAM: 9000H-9FFFH in ME1.
-        else if ((lh5801_tram() == 0b1) & (me == ME1) & (addr[15..12] == 0x9)) then
-            TRAM_IO(addr)
+        // The microSD ROM: 8 KB at 8000H-9FFFH while PV is clear.
+        else if ((lh5801_microsd() == 0b1) & (me == ME0) & (cpu.PV == 0b0) & (addr[15..13] == 0b100)) then
+            MICROSD_ROM(addr)
+        // The microSD LH5810 and RAM: 9000H-9FFFH in ME1.
+        else if ((lh5801_microsd() == 0b1) & (me == ME1) & (addr[15..12] == 0x9)) then
+            MICROSD_IO(addr)
         // Extended RAM (development option): 8000H-BFFFH.
         else if (lh5801_xram() == 0b1) & (me == ME0) then
             RAM(me, real_addr)

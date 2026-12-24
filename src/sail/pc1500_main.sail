@@ -32,7 +32,7 @@ function pc1500_all_reset() = {
     cpu_reset_pin();
     lh5810_reset();
     if lh5801_ce150() == 0b1 then ce150_reset_c();
-    if lh5801_tram() == 0b1 then tram_reset_c();
+    if lh5801_microsd() == 0b1 then microsd_reset_c();
 }
 
 // The PockEmul trace (LOG_LEVEL_ALL): main opens it before the first
@@ -118,16 +118,9 @@ $else // not LOG_LEVEL_ALL
                 if lh5801_ce158() == 0b1 then {
                     ce158_tick_c(get_slice_int(32, c, 0));
                 };
-                if lh5801_tram() == 0b1 then {
-                    tram_tick_c(get_slice_int(32, c, 0));
-                };
                 if lh5801_ce150() == 0b1 then {
                     ce150_tick_c(get_slice_int(32, c, 0));
                     lh5810_set_irq(ce150_int_c());
-                };
-                // The serial transmitter (U, F, G) runs with a CE-150 or a TRAMsoft module:
-                // its end of a byte keeps the power-off prevention routine going.
-                if (lh5801_ce150() == 0b1) | (lh5801_tram() == 0b1) then {
                     if cmt_tick_c(get_slice_int(32, c, 0)) == 0b1 then {
                         pc1500_io.IF[3] = 0b1; // TD: the transmitter has sent a byte
                         lh5810_update_int();

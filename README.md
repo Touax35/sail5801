@@ -125,13 +125,6 @@ The emulator takes these options before the Sail options (`-b`, ...):
 | `--ce155` | `CE155=1` | Plug in the CE-155 RAM module |
 | `--xram` | `XRAM=1` | Extended RAM: 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH (development option) |
 | `--ce150` | `CE150=1` | Plug in the CE-150 (color graphic printer). Not with `--xram` |
-| `--tram` | `TRAM=1` | Plug in the TRAMsoft Parallel/Floppy Interface: 8 KB ROM at 8000H-9FFFH (ME0, PV=0), an LH5811 at 9000H-900FH (ME1), the control line block TRAMCTL at 9010H-9013H, 2 KB RAM at 9800H-9FFFH (ME1). Not with `--xram` (HW-13). It can run with `--ce150` and `--ce158` |
-| `--tram-rom FILE` | `TRAM_ROM=FILE` | The 8 KB ROM. The default is `../tram5801/build/tram.rom` |
-| `--tram-print FILE` | | A CENTRONICS printer on port B writes the bytes it gets to FILE (`-` is stdout) |
-| `--tram-busy N`, `--tram-ack` | | The printer is busy for N CPU cycles after each byte (default 2600). With `--tram-ack` CB1 gives ACKNOWLEDGE (rising edge) and not BUSY (falling edge) |
-| `--tram-d64 N FILE` | `TRAM_D64_8=FILE`, `TRAM_D64_9=FILE` | A VC 1541 drive with this D64 image (174848 bytes) as device N, 8 or 9, on the serial bus of port A. The drive changes the file. With one of these options the bus has both drives, and a drive without an image has no disk. It runs the microprogram of `../pc1500/devices/vc1541`. Test: `test/tram_iec_test.py` |
-| `--tram-pins FILE` | | A script of levels that the outside drives. A line is `CYCLE NAME LEVEL`, NAME is PA0-PA7, PB0-PB7, CA1, CA2, CB1 or CB2. A line `RELATIVE` makes the cycles count from the first access of the module |
-| `--tram-trace FILE` | | One line for each register access of the module (`-` is stderr) |
 | `--ce150-rom FILE` | `CE150_ROM=FILE` | The 8 KB CE-150 ROM. The default is `../lhconf/rom/ce150/CE-150.ROM` |
 | `--ce150-feed FROM,TO` | | Hold the paper feed key from cycle FROM to cycle TO. For a test without a window |
 | `--ce150-hold CHAR` | | With `--ce150-feed`: hold the PC-1500 key CHAR from 2 million cycles before the feed key to 2 million cycles after it. `--ce150-hold 0` gives the pen exchange mode |

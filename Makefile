@@ -77,13 +77,12 @@ CE158_LINK ?= /tmp/pc1500-ce158.tty
 # second window. CE150_SVG, if you set it, is a file for the paper at exit.
 CE150 ?= 0
 CE150_ROM ?= ../lhconf/rom/ce150/CE-150.ROM
-# TRAM=1 plugs in the TRAMsoft Parallel/Floppy Interface (build tram.rom in ../tram5801 first).
-TRAM ?= 0
-TRAM_ROM ?= ../tram5801/build/tram.rom
-TRAM_D64_8 ?=
-TRAM_D64_9 ?=
+# MICROSD=1 plugs in the microSD interface (ROM banks in ../lhconf/rom/microsd1500).
+# MICROSD_CARD=FILE is the card image. The emulator changes it.
+MICROSD ?= 0
+MICROSD_CARD ?=
 CE150_SVG ?=
-RUN_OPTS := $(if $(filter 1,$(TRAM)),--tram --tram-rom $(TRAM_ROM) $(if $(TRAM_D64_8),--tram-d64 8 $(TRAM_D64_8)) $(if $(TRAM_D64_9),--tram-d64 9 $(TRAM_D64_9))) $(if $(filter 1,$(CE150)),--ce150 --ce150-rom $(CE150_ROM) $(if $(CE150_SVG),--printer-svg $(CE150_SVG))) $(if $(filter 1,$(CE158)),--ce158 $(CE158_ROM_OPTS) --serial-pty $(CE158_LINK)) $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
+RUN_OPTS := $(if $(filter 1,$(MICROSD)),--microsd $(if $(MICROSD_CARD),--microsd-card $(MICROSD_CARD))) $(if $(filter 1,$(CE150)),--ce150 --ce150-rom $(CE150_ROM) $(if $(CE150_SVG),--printer-svg $(CE150_SVG))) $(if $(filter 1,$(CE158)),--ce158 $(CE158_ROM_OPTS) --serial-pty $(CE158_LINK)) $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
 
 SAIL_DIR ?= $(shell opam var sail:share 2>/dev/null)
 SAIL ?= $(shell opam var sail:bin 2>/dev/null)/sail
@@ -133,7 +132,7 @@ endif
 # Targets
 #==============
 
-.PHONY: all build run list test test-ce150 test-ce150-cassette test-config isa isa-check regress clean distclean help
+.PHONY: all build run list test test-ce150 test-ce150-cassette test-microsd test-config isa isa-check regress clean distclean help
 
 all: build
 
@@ -155,6 +154,9 @@ test-ce150: $(EMU)
 
 # Cassette sessions with a CE-150: CSAVE and CLOAD through a tape file and a
 # sound file (about 6 minutes).
+test-microsd: $(EMU)
+	test/microsd_sessions.py
+
 test-ce150-cassette: $(EMU)
 	test/ce150_cassette.sh $(EMU)
 
@@ -224,6 +226,7 @@ help:
 	@echo "Emulator (make run) options:"
 	@echo "  CE155=1                     Plug in a CE-155 8 KB RAM module"
 	@echo "  CE158=1                     Plug in a CE-158 (serial line on a pseudo-terminal, CE158_LINK)"
+	@echo "  test-microsd BASIC sessions on the microSD interface (needs dosfstools and mtools)"
 	@echo "  test-ce150   BASIC sessions on the CE-150 (needs the ROMs, about 5 minutes)"
 	@echo "  test-ce150-cassette   CSAVE and CLOAD sessions on the CE-150 (about 6 minutes)"
 	@echo "  CE150=1                     Plug in a CE-150 (color printer, paper window, CE150_SVG=file)"
@@ -248,13 +251,7 @@ $(B)/emu/cpu_sail.c: $(SAIL_SOURCES) Makefile model.mk
 	@mkdir -p $(B)/emu
 	SAIL_DIR=$(SAIL_DIR) $(SAIL) $(SAIL_FLAGS) -o $(B)/emu/cpu_sail src/sail/pc1500.sail
 
-# The microprogram of the VC 1541 drives (--tram-d64). Without ../pc1500 the array is empty.
-VC1541_DIR ?= ../pc1500/devices/vc1541
-$(B)/emu/vc_ucode.h: tools/gen_vc_ucode.py $(wildcard $(VC1541_DIR)/ucode/dos.uc $(VC1541_DIR)/tools/vcasm.py)
-	@mkdir -p $(B)/emu
-	python3 tools/gen_vc_ucode.py $(VC1541_DIR) $@
-
-$(EMU): $(B)/emu/cpu_sail.c $(B)/emu/vc_ucode.h $(wildcard src/c/*.c) $(HEADERS)
+$(EMU): $(B)/emu/cpu_sail.c $(wildcard src/c/*.c) $(HEADERS)
 	$(CC) $(CFLAGS) $(C_DEFINES) $(INCLUDES) $(SDL_CFLAGS) $(SVG_CFLAGS) -I$(B)/emu $(B)/emu/cpu_sail.c src/c/*.c $(SAIL_LIB_SRC) $(SDL_LIBS) $(SVG_LIBS) $(LIBS) -o $@
 
 # Model for the tests: the same Sail options as uCsim (prefix lh_).

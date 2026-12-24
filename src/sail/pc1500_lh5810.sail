@@ -92,7 +92,7 @@ function lh5810_write(rs, data) = {
         0b1111 => pc1500_io.OPB = data, // PB port
         0b1110 => pc1500_io.OPA = data, // PA port
         _ => {
-            if ((lh5801_ce150() == 0b1) | (lh5801_tram() == 0b1)) & cmt_write_reg(rs) then {
+            if (lh5801_ce150() == 0b1) & cmt_write_reg(rs) then {
                 // Serial transmitter, G and F: the cassette of the CE-150 (ce150_cmt.c).
                 if rs == 0b0110 then {
                     pc1500_io.IF[3] = 0b0; // L register: reset TD
@@ -137,7 +137,7 @@ function lh5810_read(rs) = {
         },
         0b1110 => data = pc1500_io.OPA, // PA port
         _ => {
-            if ((lh5801_ce150() == 0b1) | (lh5801_tram() == 0b1)) & cmt_read_reg(rs) then
+            if (lh5801_ce150() == 0b1) & cmt_read_reg(rs) then
                 data = cmt_read_c(rs) // U, F, G
             else
                 data = mem_read_c(0b1, 0xF00 @ rs) // TODO: real registers

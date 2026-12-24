@@ -16,7 +16,7 @@ static int ce155;
 static int xram;
 static int ce158;
 static int ce150;
-static int tram;
+static int microsd;
 
 void lh5801_set_flat_mem(int on)
 {
@@ -62,15 +62,15 @@ uint64_t lh5801_ce150(uint64_t unit)
   return ce150 ? 1 : 0;
 }
 
-void lh5801_set_tram(int on)
+void lh5801_set_microsd(int on)
 {
-  tram = on;
+  microsd = on;
 }
 
-uint64_t lh5801_tram(uint64_t unit)
+uint64_t lh5801_microsd(uint64_t unit)
 {
   (void) unit;
-  return tram ? 1 : 0;
+  return microsd ? 1 : 0;
 }
 
 void lh5801_set_xram(int on)
