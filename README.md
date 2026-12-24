@@ -129,7 +129,7 @@ The emulator takes these options before the Sail options (`-b`, ...):
 | `--tram-rom FILE` | `TRAM_ROM=FILE` | The 8 KB ROM. The default is `../tram5801/build/tram.rom` |
 | `--tram-print FILE` | | A CENTRONICS printer on port B writes the bytes it gets to FILE (`-` is stdout) |
 | `--tram-busy N`, `--tram-ack` | | The printer is busy for N CPU cycles after each byte (default 2600). With `--tram-ack` CB1 gives ACKNOWLEDGE (rising edge) and not BUSY (falling edge) |
-| `--tram-d64 N FILE` | `TRAM_D64_8=FILE`, `TRAM_D64_9=FILE` | A VC 1541 drive with this D64 image (174848 bytes) as device N, 8 or 9, on the serial bus of port A. The drive changes the file. It runs the microprogram of `../pc1500/devices/vc1541`. Test: `test/tram_iec_test.py` |
+| `--tram-d64 N FILE` | `TRAM_D64_8=FILE`, `TRAM_D64_9=FILE` | A VC 1541 drive with this D64 image (174848 bytes) as device N, 8 or 9, on the serial bus of port A. The drive changes the file. With one of these options the bus has both drives, and a drive without an image has no disk. It runs the microprogram of `../pc1500/devices/vc1541`. Test: `test/tram_iec_test.py` |
 | `--tram-pins FILE` | | A script of levels that the outside drives. A line is `CYCLE NAME LEVEL`, NAME is PA0-PA7, PB0-PB7, CA1, CA2, CB1 or CB2. A line `RELATIVE` makes the cycles count from the first access of the module |
 | `--tram-trace FILE` | | One line for each register access of the module (`-` is stderr) |
 | `--ce150-rom FILE` | `CE150_ROM=FILE` | The 8 KB CE-150 ROM. The default is `../lhconf/rom/ce150/CE-150.ROM` |
