@@ -38,6 +38,13 @@ val cmt_tick_c = impure { _: "cmt_tick_c" } : bits(32) -> bits(1)
 val cmt_cl1_c = impure { _: "cmt_cl1_c" } : unit -> bits(1)
 val cmt_pb2_c = impure { _: "cmt_pb2_c" } : bits(16) -> bits(1)
 val ce150_reset_c = impure { _: "ce150_reset_c" } : unit -> unit
+/* The TRAMsoft Parallel/Floppy Interface (src/c/tram.c): its ROM at 8000H-9FFFH
+   (ME0, when PV is clear) and its LH5811, TRAMCTL and RAM at 9000H-9FFFH (ME1). */
+val lh5801_tram = impure { _: "lh5801_tram" } : unit -> bits(1)
+val tram_read_c = impure { _: "tram_read_c" } : (bits(1), bits(16)) -> bits(8)
+val tram_write_c = impure { _: "tram_write_c" } : (bits(16), bits(8)) -> unit
+val tram_tick_c = impure { _: "tram_tick_c" } : bits(32) -> unit
+val tram_reset_c = impure { _: "tram_reset_c" } : unit -> unit
 val display_write_c = impure { _: "display_write_c" } : (bits(16), bits(8)) -> unit
 
 union region_t = {
@@ -49,6 +56,8 @@ union region_t = {
     CE158_IO : bits(16),
     CE150_ROM : bits(16),
     CE150_IO : bits(16),
+    TRAM_ROM : bits(16),
+    TRAM_IO : bits(16),
     OPEN_BUS : unit,
 }
 

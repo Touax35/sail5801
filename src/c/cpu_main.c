@@ -43,6 +43,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #include "ce158.h"
 #include "ce150.h"
 #include "ce150_view.h"
+#include "tram.h"
 
 int model_main(int argc, char *argv[]);
 
@@ -349,6 +350,8 @@ static struct ce158_options ce158_opt;
 static int ce158_on;
 static struct ce150_options ce150_opt;
 static int ce150_on;
+static struct tram_options tram_opt;
+static int tram_on;
 
 int emulator_thread(void *arg)
 {
@@ -376,6 +379,17 @@ int emulator_thread(void *arg)
      --serial-out-stop N  exit when the CE-158 has sent N bytes
      --ce150           plug in a CE-150 (color graphic printer), not with --xram
      --ce150-rom FILE  the 8 KB CE-150 ROM (default: lhconf/rom/ce150/CE-150.ROM)
+     --tram            plug in the TRAMsoft Parallel/Floppy Interface (ROM 8000H-9FFFH, LH5811 at ME1 9000H), not with --xram
+     --tram-rom FILE   its 8 KB ROM (default: ../tram5801/build/tram.rom)
+     --tram-print FILE a CENTRONICS printer on port B writes the bytes it receives to FILE ("-" is stdout)
+     --tram-busy N     the printer is busy N CPU cycles after each byte (default 2600)
+     --tram-ack        the printer gives ACKNOWLEDGE (rising edge on CB1) and not BUSY (falling edge)
+     --tram-pins FILE  script of levels that the outside drives: lines "CYCLE NAME LEVEL", NAME is PA0-PA7, PB0-PB7, CA1, CA2, CB1, CB2
+     --tram-trace FILE one line for each bus cycle of the module ("-" is stderr)
+     --ce150-feed FROM,TO  hold the paper feed key of the CE-150 from cycle FROM to cycle TO
+     --ce150-hold CHAR  with --ce150-feed: hold the PC-1500 key CHAR around the feed key (CHAR 0 and the feed key give the pen exchange mode)
+     --ce150-print-off the PRINT switch of the CE-150 starts on the dot side (no automatic printout)
+     --ce150-remote-off the REMOTE switch of the CE-150 starts OFF
      --printer-svg FILE  write the paper of the CE-150 as SVG at exit
      --printer-out FILE  write the plotter packets of the CE-150 (CE150_link.md)
      --tape-in FILE    the CE-150 cassette that CLOAD reads: a tape file (.cmt) or a sound file (.wav)
@@ -424,6 +438,20 @@ static int take_host_options(int argc, char *argv[])
             ce158_opt.rom_low = argv[++i];
         } else if (strcmp(argv[i], "--ce158-rom-high") == 0 && i + 1 < argc) {
             ce158_opt.rom_high = argv[++i];
+        } else if (strcmp(argv[i], "--tram") == 0) {
+            tram_on = 1;
+        } else if (strcmp(argv[i], "--tram-rom") == 0 && i + 1 < argc) {
+            tram_opt.rom = argv[++i];
+        } else if (strcmp(argv[i], "--tram-print") == 0 && i + 1 < argc) {
+            tram_opt.print_file = argv[++i];
+        } else if (strcmp(argv[i], "--tram-busy") == 0 && i + 1 < argc) {
+            tram_opt.busy = strtoul(argv[++i], NULL, 0);
+        } else if (strcmp(argv[i], "--tram-ack") == 0) {
+            tram_opt.ack = 1;
+        } else if (strcmp(argv[i], "--tram-pins") == 0 && i + 1 < argc) {
+            tram_opt.pins_file = argv[++i];
+        } else if (strcmp(argv[i], "--tram-trace") == 0 && i + 1 < argc) {
+            tram_opt.trace = argv[++i];
         } else if (strcmp(argv[i], "--ce150") == 0) {
             ce150_on = 1;
         } else if (strcmp(argv[i], "--ce150-rom") == 0 && i + 1 < argc) {
@@ -530,6 +558,18 @@ int main(int argc, char *argv[])
         fprintf(stderr, "The --ce150-rom and --printer options need --ce150\n");
         return 1;
     }
+    if (tram_on) {
+        if (lh5801_xram(0)) {
+            fprintf(stderr, "--tram and --xram both use 8000H-9FFFH\n");
+            return 1;
+        }
+        if (tram_open(&tram_opt) < 0)
+            return 1;
+        lh5801_set_tram(1);
+    } else if (tram_opt.rom || tram_opt.print_file || tram_opt.busy || tram_opt.ack || tram_opt.pins_file || tram_opt.trace) {
+        fprintf(stderr, "The --tram-* options need --tram\n");
+        return 1;
+    }
     keys_reset();
     for (int i = 0; i < SDL_SCANCODE_COUNT; i++) held_by_scancode[i] = -1;
     for(int i = 0; i < 160; i++) {state.display_buffer[i] = 0;}
@@ -538,6 +578,7 @@ int main(int argc, char *argv[])
         int rc = model_main(argc, argv);
         ce158_close();
         ce150_close();
+        tram_close();
         return rc;
     }
 
@@ -643,4 +684,5 @@ int main(int argc, char *argv[])
     SDL_Quit();
     ce158_close();
     ce150_close();
+    tram_close();
 }

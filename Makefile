@@ -77,8 +77,11 @@ CE158_LINK ?= /tmp/pc1500-ce158.tty
 # second window. CE150_SVG, if you set it, is a file for the paper at exit.
 CE150 ?= 0
 CE150_ROM ?= ../lhconf/rom/ce150/CE-150.ROM
+# TRAM=1 plugs in the TRAMsoft Parallel/Floppy Interface (build tram.rom in ../tram5801 first).
+TRAM ?= 0
+TRAM_ROM ?= ../tram5801/build/tram.rom
 CE150_SVG ?=
-RUN_OPTS := $(if $(filter 1,$(CE150)),--ce150 --ce150-rom $(CE150_ROM) $(if $(CE150_SVG),--printer-svg $(CE150_SVG))) $(if $(filter 1,$(CE158)),--ce158 $(CE158_ROM_OPTS) --serial-pty $(CE158_LINK)) $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
+RUN_OPTS := $(if $(filter 1,$(TRAM)),--tram --tram-rom $(TRAM_ROM)) $(if $(filter 1,$(CE150)),--ce150 --ce150-rom $(CE150_ROM) $(if $(CE150_SVG),--printer-svg $(CE150_SVG))) $(if $(filter 1,$(CE158)),--ce158 $(CE158_ROM_OPTS) --serial-pty $(CE158_LINK)) $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
 
 SAIL_DIR ?= $(shell opam var sail:share 2>/dev/null)
 SAIL ?= $(shell opam var sail:bin 2>/dev/null)/sail

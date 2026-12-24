@@ -45,6 +45,12 @@ uint64_t cmt_read_c(uint64_t rs);
 uint64_t cmt_tick_c(uint64_t cycles);
 uint64_t cmt_pb2_c(uint64_t unused);
 uint64_t cmt_cl1_c(uint64_t unused);
+/* The TRAMsoft Parallel/Floppy Interface (src/c/tram.c): me is 0 for the ROM and 1 for
+   the LH5811, TRAMCTL and the RAM. tram_tick_c is called after each instruction. */
+uint64_t tram_read_c(uint64_t me, uint64_t addr);
+unit tram_write_c(uint64_t addr, uint64_t byte);
+unit tram_tick_c(uint64_t cycles);
+unit tram_reset_c(uint64_t u);
 /* ALL RESET of the PC-1500. */
 unit ce150_reset_c(uint64_t u);
 

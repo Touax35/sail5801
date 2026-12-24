@@ -47,6 +47,11 @@ uint64_t lh5801_ce158(uint64_t unit);
    decode. Sail calls lh5801_ce150(). */
 void lh5801_set_ce150(int on);
 uint64_t lh5801_ce150(uint64_t unit);
+/* Non-zero: the TRAMsoft Parallel/Floppy Interface is plugged in (ROM at 8000H-9FFFH
+   while PV is low, LH5811, TRAMCTL and RAM in ME1 9000H-9FFFH, src/c/tram.c). Only used
+   by the PC-1500 decode. Sail calls lh5801_tram(). */
+void lh5801_set_tram(int on);
+uint64_t lh5801_tram(uint64_t unit);
 /* IN port value for one key code (uCsim KEY register). */
 uint64_t lh5801_key_matrix(uint64_t key, uint64_t pa);
 
