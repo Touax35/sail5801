@@ -48,6 +48,10 @@ uint64_t cmt_cl1_c(uint64_t unused);
 /* ALL RESET of the PC-1500. */
 unit ce150_reset_c(uint64_t u);
 
+/* The card of the microSD interface (src/c/microsd.c): sends one byte to it
+   and returns the byte that it sends at the same time. */
+uint64_t microsd_card_c(uint64_t select, uint64_t byte);
+
 unit printf_hex_c(const_sail_string str, uint64_t d);
 unit sprintf_hex_c(sail_string *out, const_sail_string str, uint64_t d);
 

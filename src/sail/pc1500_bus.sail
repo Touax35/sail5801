@@ -25,6 +25,7 @@ function bus_data(me, addr) = {
         CE158_IO(addr_region) => ce158_read_c(cpu.PU, 0b1, addr_region), // ME1
         CE150_ROM(addr_region) => ce150_read_c(0b0, addr_region), // ME0
         CE150_IO(addr_region) => ce150_read_c(0b1, addr_region), // ME1
+        MICROSD_IO(addr_region) => microsd_read(addr_region), // ME1
         OPEN_BUS() => 0xFF,
     }
 }
@@ -49,6 +50,9 @@ function bus_store(me, addr, data) = {
         },
         CE150_IO(addr_region) => {
             ce150_write_c(addr_region, data);
+        },
+        MICROSD_IO(addr_region) => {
+            microsd_write(addr_region, data);
         },
         _ => { print(""); /* ignore writes */ }
     };
@@ -108,6 +112,14 @@ function decode_region(cs, me, addr) = {
         // The CE-150 LH5811: B000H-BFFFH in ME1.
         else if (lh5801_ce150() == 0b1) & (me == ME1) & (addr[15..12] == 0xB) then
             CE150_IO(addr)
+        // The microSD interface: 6.5 KB of ROM at 8000H-99FFH and 1.5 KB of RAM
+        // at 9A00H-9FFFH, while PV is clear.
+        else if (lh5801_microsd() == 0b1) & (me == ME0) & (cpu.PV == 0b0) & (addr[15..13] == 0b100) then {
+            if (addr[12..11] == 0b11) & (addr[10..9] != 0b00) then
+                RAM(me, real_addr)
+            else
+                ROM(addr)
+        }
         // Extended RAM (development option): 8000H-BFFFH.
         else if (lh5801_xram() == 0b1) & (me == ME0) then
             RAM(me, real_addr)
@@ -121,6 +133,8 @@ function decode_region(cs, me, addr) = {
             IO(addr[3..0])
         else if (lh5801_ce158() == 0b1) & (addr[15..12] == 0xD) then
             CE158_IO(addr)
+        else if (lh5801_microsd() == 0b1) & (addr[15..12] == 0xC) then
+            MICROSD_IO(addr[3..0])
         else
             OPEN_BUS()
 

@@ -38,6 +38,12 @@ val cmt_tick_c = impure { _: "cmt_tick_c" } : bits(32) -> bits(1)
 val cmt_cl1_c = impure { _: "cmt_cl1_c" } : unit -> bits(1)
 val cmt_pb2_c = impure { _: "cmt_pb2_c" } : bits(16) -> bits(1)
 val ce150_reset_c = impure { _: "ce150_reset_c" } : unit -> unit
+/* The standalone emulator sets this when the microSD interface is plugged in:
+   its ROM at 8000H-99FFH and its RAM at 9A00H-9FFFH (ME0, when PV is clear),
+   and its LH5810 at C000H-CFFFH (ME1). */
+val lh5801_microsd = impure { _: "lh5801_microsd" } : unit -> bits(1)
+/* One SPI byte to and from the card (src/c/microsd.c): select, byte sent. */
+val microsd_card_c = impure { _: "microsd_card_c" } : (bits(1), bits(8)) -> bits(8)
 val display_write_c = impure { _: "display_write_c" } : (bits(16), bits(8)) -> unit
 
 union region_t = {
@@ -49,6 +55,7 @@ union region_t = {
     CE158_IO : bits(16),
     CE150_ROM : bits(16),
     CE150_IO : bits(16),
+    MICROSD_IO : bits(4),
     OPEN_BUS : unit,
 }
 
@@ -103,6 +110,17 @@ val lh5810_update_int : unit -> unit
 val lh5810_set_pb7 : bits(1) -> unit
 val lh5810_set_irq : bits(1) -> unit
 val rtc_tp_step : int -> unit
+
+// The LH5810 and the SPI port of the microSD interface (pc1500_microsd.sail)
+register microsd_io : lh5810_state
+register microsd_rx : bits(8) // shift register: the last byte received
+register microsd_crc : bits(16) // CRC16 of the received bits
+
+val microsd_crc_bit : (bits(16), bits(1)) -> bits(16)
+val microsd_transfer : unit -> unit
+val microsd_read : bits(4) -> bits(8)
+val microsd_write : (bits(4), bits(8)) -> unit
+val microsd_reset : unit -> unit
 
 // ALL RESET of the PC-1500 (pc1500_main.sail)
 val pc1500_all_reset : unit -> unit

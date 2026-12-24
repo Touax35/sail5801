@@ -78,7 +78,11 @@ CE158_LINK ?= /tmp/pc1500-ce158.tty
 CE150 ?= 0
 CE150_ROM ?= ../lhconf/rom/ce150/CE-150.ROM
 CE150_SVG ?=
-RUN_OPTS := $(if $(filter 1,$(CE150)),--ce150 --ce150-rom $(CE150_ROM) $(if $(CE150_SVG),--printer-svg $(CE150_SVG))) $(if $(filter 1,$(CE158)),--ce158 $(CE158_ROM_OPTS) --serial-pty $(CE158_LINK)) $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
+# MICROSD=FILE plugs in the microSD interface with the card image FILE, or
+# with MICROSD=none without a card. MICROSD_ROM is its ROM, see microsd/.
+MICROSD ?=
+MICROSD_ROM ?= microsd/microsd1500.rom
+RUN_OPTS := $(if $(MICROSD),--microsd $(MICROSD) --microsd-rom $(MICROSD_ROM)) $(if $(filter 1,$(CE150)),--ce150 --ce150-rom $(CE150_ROM) $(if $(CE150_SVG),--printer-svg $(CE150_SVG))) $(if $(filter 1,$(CE158)),--ce158 $(CE158_ROM_OPTS) --serial-pty $(CE158_LINK)) $(if $(filter 1,$(CE155)),--ce155) $(if $(filter 1,$(XRAM)),--xram) $(if $(filter 1,$(TURBO)),--turbo) $(foreach l,$(LOAD),--load $(l))
 
 SAIL_DIR ?= $(shell opam var sail:share 2>/dev/null)
 SAIL ?= $(shell opam var sail:bin 2>/dev/null)/sail
@@ -125,7 +129,7 @@ endif
 # Targets
 #==============
 
-.PHONY: all build run list test test-ce150 test-ce150-cassette test-config isa isa-check regress clean distclean help
+.PHONY: all build run list test test-ce150 test-ce150-cassette test-microsd test-config isa isa-check regress clean distclean help
 
 all: build
 
@@ -149,6 +153,11 @@ test-ce150: $(EMU)
 # sound file (about 6 minutes).
 test-ce150-cassette: $(EMU)
 	test/ce150_cassette.sh $(EMU)
+
+# BASIC sessions with the microSD interface on FAT32 card images (about 3
+# minutes). They need the PC-1500 ROM, mkfs.fat, fsck.fat and mtools.
+test-microsd: $(EMU)
+	ROM_FILE=$(ROM_FILE) test/microsd_sessions.py $(EMU)
 
 test-config: $(TEST_BIN)
 	@echo "== model tests ($(CFG))"
@@ -219,6 +228,8 @@ help:
 	@echo "  test-ce150   BASIC sessions on the CE-150 (needs the ROMs, about 5 minutes)"
 	@echo "  test-ce150-cassette   CSAVE and CLOAD sessions on the CE-150 (about 6 minutes)"
 	@echo "  CE150=1                     Plug in a CE-150 (color printer, paper window, CE150_SVG=file)"
+	@echo "  MICROSD=FILE                Plug in the microSD interface with this card image (none = no card)"
+	@echo "  test-microsd   BASIC sessions on the microSD interface (needs the PC-1500 ROM, about 3 minutes)"
 	@echo "  XRAM=1                      Extended RAM (development option)"
 	@echo "  TURBO=1                     Do not hold the CPU to its 1.3 MHz clock"
 	@echo "  LOAD=ADDR,FILE ...          Fill memory with FILE at ADDR before the start"

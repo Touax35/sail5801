@@ -41,6 +41,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #include "pc1500_keys.h"
 #include "pc1500_view.h"
 #include "ce158.h"
+#include "microsd.h"
 #include "ce150.h"
 #include "ce150_view.h"
 
@@ -310,6 +311,12 @@ void host_type_pump(void)
                 type_n = 1;
                 type_i = 0;
                 goto queue;
+            } else if (e == 'v') {                  /* RESERVE: SHIFT, MODE */
+                type_pending[0] = PC1500_SHIFT;
+                type_pending[1] = PC1500_MODE;
+                type_n = 2;
+                type_i = 0;
+                goto queue;
             } else if (e == 'd' || e == 'i') {      /* DEL, INS: SHIFT, arrow */
                 type_pending[0] = PC1500_SHIFT;
                 type_pending[1] = e == 'd' ? PC1500_LEFT : PC1500_RIGHT;
@@ -349,6 +356,8 @@ static struct ce158_options ce158_opt;
 static int ce158_on;
 static struct ce150_options ce150_opt;
 static int ce150_on;
+static struct microsd_options microsd_opt;
+static int microsd_on;
 
 int emulator_thread(void *arg)
 {
@@ -381,6 +390,10 @@ int emulator_thread(void *arg)
      --tape-in FILE    the CE-150 cassette that CLOAD reads: a tape file (.cmt) or a sound file (.wav)
      --tape-out FILE   the CE-150 cassette that CSAVE writes: a .cmt tape file, or a .wav sound file
      --tape-rate N     sample rate of a .wav tape output (default 11025)
+     --microsd IMAGE   plug in the microSD interface with this card image, not with --xram
+                       ("none": no card in it)
+     --microsd-rom FILE  its ROM (default: microsd/microsd1500.rom)
+     --microsd-read-only  the card refuses each write
      --type TEXT       type TEXT on the keyboard (\n ENTER, \o ON, \d DEL, \1-\6 F1-F6, \w wait,
                        \s start the --serial-in bytes)
      --headless        no window: run until --max-cycles or SIGINT
@@ -464,6 +477,14 @@ static int take_host_options(int argc, char *argv[])
             ce158_opt.baud = strtol(argv[++i], NULL, 0);
         } else if (strcmp(argv[i], "--serial-out-stop") == 0 && i + 1 < argc) {
             ce158_opt.stop_after = strtoul(argv[++i], NULL, 0);
+        } else if (strcmp(argv[i], "--microsd") == 0 && i + 1 < argc) {
+            microsd_on = 1;
+            i++;
+            microsd_opt.image = strcmp(argv[i], "none") == 0 ? NULL : argv[i];
+        } else if (strcmp(argv[i], "--microsd-rom") == 0 && i + 1 < argc) {
+            microsd_opt.rom = argv[++i];
+        } else if (strcmp(argv[i], "--microsd-read-only") == 0) {
+            microsd_opt.read_only = 1;
         } else if (strcmp(argv[i], "--type") == 0 && i + 1 < argc) {
             type_text = argv[++i];
         } else if (strcmp(argv[i], "--max-cycles") == 0 && i + 1 < argc) {
@@ -530,6 +551,18 @@ int main(int argc, char *argv[])
         fprintf(stderr, "The --ce150-rom and --printer options need --ce150\n");
         return 1;
     }
+    if (microsd_on) {
+        if (lh5801_xram(0)) {
+            fprintf(stderr, "--microsd and --xram both use 8000H-9FFFH\n");
+            return 1;
+        }
+        if (microsd_open(&microsd_opt) < 0)
+            return 1;
+        lh5801_set_microsd(1);
+    } else if (microsd_opt.rom || microsd_opt.read_only) {
+        fprintf(stderr, "The other --microsd options need --microsd\n");
+        return 1;
+    }
     keys_reset();
     for (int i = 0; i < SDL_SCANCODE_COUNT; i++) held_by_scancode[i] = -1;
     for(int i = 0; i < 160; i++) {state.display_buffer[i] = 0;}
@@ -538,6 +571,7 @@ int main(int argc, char *argv[])
         int rc = model_main(argc, argv);
         ce158_close();
         ce150_close();
+        microsd_close();
         return rc;
     }
 
@@ -643,4 +677,5 @@ int main(int argc, char *argv[])
     SDL_Quit();
     ce158_close();
     ce150_close();
+    microsd_close();
 }

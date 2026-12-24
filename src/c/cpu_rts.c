@@ -11,6 +11,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 #include "cpu_main.h"
 #include "pc1500_keys.h"
 #include "ce158.h"
+#include "microsd.h"
 #include "ce150.h"
 
 extern AppState state;
@@ -212,6 +213,7 @@ unit host_throttle_c(uint64_t cycles)
         }
         ce158_close();
         ce150_close();
+        microsd_close();
         exit(0);
     }
     if (host_turbo)
