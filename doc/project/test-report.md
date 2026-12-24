@@ -5,7 +5,7 @@ Copyright (C) 2026 Lionel Tchernatinsky
 
 ## Run of 2026-12-24
 
-The run uses commit d24fbfd of `sail5801`, on macOS (Apple silicon). This report was written while the run was in progress. A row with "pending" has no result.
+The run uses commit d24fbfd of `sail5801`, on macOS (Apple silicon).
 
 | Command in `sail5801` | Result | Detail |
 |---|---|---|
@@ -16,7 +16,7 @@ The run uses commit d24fbfd of `sail5801`, on macOS (Apple silicon). This report
 | `make test-config` | pass | |
 | `make test-microsd` | pass | about 3 minutes |
 | `make isa-check` | pass | |
-| `make regress` | pending | Needs uCsim and the SDCC tree |
+| `make regress` | pass | 8 smoke cases on uCsim |
 
 uCsim was not built again from a clean tree for this run.
 

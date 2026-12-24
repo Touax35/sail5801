@@ -146,7 +146,6 @@ run: $(EMU)
 list: $(LIST_BIN)
 	@$(LIST_BIN) | grep '^...,' | LC_ALL=C sort
 
-# The tests of one combination of options.
 # BASIC sessions with a CE-150, without a window (about 3 minutes). They need
 # the PC-1500 and CE-150 ROMs, so they are not part of make test.
 test-ce150: $(EMU)
@@ -154,12 +153,14 @@ test-ce150: $(EMU)
 
 # Cassette sessions with a CE-150: CSAVE and CLOAD through a tape file and a
 # sound file (about 6 minutes).
-test-microsd: $(EMU)
-	test/microsd_sessions.py
-
 test-ce150-cassette: $(EMU)
 	test/ce150_cassette.sh $(EMU)
 
+# BASIC sessions on the microSD interface (needs dosfstools and mtools).
+test-microsd: $(EMU)
+	test/microsd_sessions.py
+
+# The tests of one combination of options.
 test-config: $(TEST_BIN)
 	@echo "== model tests ($(CFG))"
 	@$(TEST_BIN) $(TEST_ARGS) $(TEST_CASES)
@@ -227,7 +228,7 @@ help:
 	@echo "  CE155=1                     Plug in a CE-155 8 KB RAM module"
 	@echo "  CE158=1                     Plug in a CE-158 (serial line on a pseudo-terminal, CE158_LINK)"
 	@echo "  test-microsd BASIC sessions on the microSD interface (needs dosfstools and mtools)"
-	@echo "  test-ce150   BASIC sessions on the CE-150 (needs the ROMs, about 5 minutes)"
+	@echo "  test-ce150   BASIC sessions on the CE-150 (needs the ROMs, about 3 minutes)"
 	@echo "  test-ce150-cassette   CSAVE and CLOAD sessions on the CE-150 (about 6 minutes)"
 	@echo "  CE150=1                     Plug in a CE-150 (color printer, paper window, CE150_SVG=file)"
 	@echo "  XRAM=1                      Extended RAM (development option)"
