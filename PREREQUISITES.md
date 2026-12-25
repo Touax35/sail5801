@@ -27,7 +27,7 @@ The versions are the ones this repository is built and tested with, on macOS (Ap
 
 The Makefile finds Sail through opam: `SAIL ?= $(opam var sail:bin)/sail` and `SAIL_DIR ?= $(opam var sail:share)`. Either select the right opam switch, or pass `SAIL=` and `SAIL_DIR=` to `make`.
 
-zlib is not needed. The Makefile links `-lz`, but no source and no file of the Sail runtime includes `zlib.h`. The test runner links, and `make test` passes, without it.
+zlib is needed at link time only. The Makefile links `-lz`, but no source and no file of the Sail 0.20.1 runtime includes `zlib.h`. On Debian and Ubuntu, `zlib1g-dev` gives it: without it, the link stops with `cannot find -lz`. macOS has it in the Xcode command line tools.
 
 ## Emulator
 
@@ -75,7 +75,7 @@ opam install sail
 ### Debian / Ubuntu
 
 ```sh
-sudo apt-get install build-essential pkg-config libgmp-dev z3 opam
+sudo apt-get install build-essential pkg-config libgmp-dev zlib1g-dev z3 opam
 opam init && eval $(opam env)
 opam install sail
 sudo apt-get install libsdl3-dev       # emulator only. If your system has no package, build SDL3 from source

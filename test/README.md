@@ -128,6 +128,7 @@ If the model is wrong, write the correct expectation and add an `xfail` line wit
 | `cases/stack.lht`, `subroutine.lht` | `PSH`, `POP`, `SJP`, `RTN`, `RTI`, `VEJ`, `VMJ`, the conditional vector jumps, `ADR` |
 | `cases/control.lht` | The flag and flip-flop instructions, `AM0`, `AM1`, `ITA`, `ATT`, `TTA`, `NOP`, `HLT`, `OFF` |
 | `cases/interrupt.lht` | Interrupt priority, IE gating, stack frame and vectors |
+| `cases/timer.lht` | The timer: one step each 64 cycles, the polynomial sequence, IR1 at 1FF, the end of `HLT` |
 | `cases/illegal.lht` | Opcodes that are never instructions |
 | `cases-strict/no_extension.lht` | V register opcodes and `VEJ` F8 to FE are illegal in the strict model |
 | `cases-strict/no_me1_sin_lin.lht` | `SIN`, `SDE`, `LIN` and `LDE` on ME1 are illegal in the strict model |
