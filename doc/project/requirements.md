@@ -19,10 +19,10 @@ The column "Verified by" names the evidence. "none" means that no test in this r
 | CPU-02 | An opcode that is not an instruction must give 0 cycles and change no register except the program counter. | `test/cases/illegal.lht`, `test/cases-strict/` |
 | CPU-03 | Each instruction must change the registers, flags and memory as the manual says, and nothing else. | `test/cases/*.lht` |
 | CPU-04 | The model must serve IR0, then IR1, then IR2. IE must gate IR1 and IR2 only. | `test/cases/interrupt.lht` |
-| CPU-05 | The timer must step once each 64 CPU cycles with the polynomial rule of the manual, and set IR1 at 1FFH. | none |
+| CPU-05 | The timer must step once each 64 CPU cycles with the polynomial rule of the manual, and set IR1 at 1FFH. | `test/cases/timer.lht` |
 | CPU-06 | `HLT` must stop the CPU until an interrupt is acknowledged. | `test/cases/control.lht` |
 | CPU-07 | The RESET pin must clear IE, IR0 to IR2, PU, PV and the stop state, and load P from FFFEH and FFFFH. | none |
-| CPU-08 | The model must return the cycle count of each instruction. | part: `load.lht`, `stack.lht`, `branch.lht`. The counts are not compared with the manual |
+| CPU-08 | The model must return the cycle count of each instruction. | part: `load.lht`, `adc.lht`, `stack.lht`, `branch.lht`, `control.lht`, `interrupt.lht`, `timer.lht`. The counts are not compared with the manual |
 
 ## Build options
 
@@ -42,7 +42,7 @@ The column "Verified by" names the evidence. "none" means that no test in this r
 | BUS-03 | A read of an address with no device must give FFH. A write to it must have no effect. | none |
 | IO-01 | The emulator must model the LH5810 ports, the interrupt registers MSK and IF, and the INT output to the CPU. | part: the session tests |
 | IO-02 | PB5 must be a 64 Hz square wave (the TP output of the clock chip). | none |
-| IO-03 | ALL RESET must reset the CPU, the LH5810 and the plugged devices, and keep the memory. | manual |
+| IO-03 | ALL RESET must reset the CPU, the LH5810 and the plugged devices, and keep the memory. | manual. Not met for the CE-158, see [maintenance.md](maintenance.md#known-problems-and-limits) |
 | KEY-01 | The keyboard matrix must give the key rows of the column that port A drives. Several keys can be down. | part: the session tests type on it |
 | KEY-02 | ON/BREAK must be a level on PB7. | part: the session tests start with ON |
 

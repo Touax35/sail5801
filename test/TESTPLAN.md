@@ -22,12 +22,13 @@ The session tests (`make test-ce150`, `make test-ce150-cassette`, `make test-mic
 - The decoder gives the committed instruction tables, strict and `V_REGISTER=1` (`make isa-check`). This check covers each of the 512 opcodes.
 - In the strict model, the opcodes that `V_REGISTER=1` adds are illegal: the V register instructions, `SIN`/`SDE`/`LIN`/`LDE` on ME1, and `VEJ` F8 to FE.
 - With `V_REGISTER=1`, each of these opcodes has a case.
+- The timer: one step each 64 CPU cycles, the polynomial sequence, IR1 at 1FF, and the end of `HLT` (`timer.lht`).
 
 ## Not covered
 
 | Subject | Reason |
 |---|---|
-| Cycle counts | The timing table of the manual is not in `doc/`. Only `load.lht`, `stack.lht` and `branch.lht` have cycle counts, and nobody compared those counts with the manual. |
+| Cycle counts | The timing table of the manual is not in `doc/`. Only some cases of `load.lht`, `adc.lht`, `stack.lht`, `branch.lht`, `control.lht`, `interrupt.lht` and `timer.lht` have cycle counts, and nobody compared those counts with the manual. The illegal opcodes are checked for 0 cycles. |
 | H and V after `ROL`, `ROR`, `SHL`, `SHR` | `doc/05` gives no rule. The cases use data for which the model gives H=0 and V=0. |
 | Flags after `ADR` | `doc/01` says "may change" and "not impacted" (contradictory). The model keeps the flags. |
 | The low digit of A after `DRL` | The text in `doc/05` is not clear. |

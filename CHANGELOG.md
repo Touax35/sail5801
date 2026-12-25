@@ -14,6 +14,7 @@
 ### Documents
 
 - New: `doc/project/` with requirements, specification, design, user guide, application manual, test report and maintenance.
+- Corrected: zlib in `PREREQUISITES.md`, the timer tests, the cases with cycle counts, the LH5810 reset and `lh5801_reset`. ALL RESET does not reset the CE-158: listed as a known problem.
 
 ### CE-150
 
@@ -58,7 +59,7 @@
 - New key mapping and keyboard (see "PC-1500 emulator" in `README.md`). Several keys can be down at the same time, and a key stays down until its host key is released. Before, only one key was kept and any other SDL event released it.
 - Characters typed on the host follow its keyboard layout. Those that need SHIFT on the PC-1500 (`! " # $ % & < > ? : , ; @ ^`) are sent as SHIFT, then the key that carries them.
 - F12 is the ON/BREAK key, on PB7 of the LH5810. A running BASIC program stops with `BREAK IN <line>`.
-- Ctrl+F12 is the ALL RESET switch. The CPU resets as the RESET pin does (IE, IR0 to IR2, PU and PV reset, P loaded from FFFE and FFFF). The CPU keeps the other registers. All the LH5810 registers go to 0. The memory is kept.
+- Ctrl+F12 is the ALL RESET switch. The CPU resets as the RESET pin does (IE, IR0 to IR2, PU and PV reset, P loaded from FFFE and FFFF). The CPU keeps the other registers. The LH5810 registers that are modelled go to 0. The memory is kept.
 - Optional CE-155 8 KB RAM module: `--ce155`, or `make run CE155=1`. The PC-1500 decode then also maps RAM at 3800H-3FFFH and 4800H-5FFFH (S1 to S3). Off by default.
 - Extended RAM, a development option that is not a real module: `--xram`, or `make run XRAM=1`. RAM in the open-bus ME0 areas 0000H-3FFFH, 4800H-6FFFH and 8000H-BFFFH. Off by default.
 - `--load ADDR,FILE`, or `make run LOAD=ADDR,FILE`: writes FILE into memory before the first instruction. The new host hook `host_mem_ready_c` is called by `main` right after `mem_init`, so `mem_init` does not overwrite the contents. The ROM's cold start and ALL RESET keep them. Sail's `-b` loads before `mem_init`, so use it only for the ROM.

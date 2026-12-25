@@ -26,7 +26,7 @@ uCsim was not built again from a clean tree for this run.
 
 | Requirements | How they can be verified |
 |---|---|
-| CPU-05, CPU-07 | Add cases. The runner needs a way to drive the RESET pin |
+| CPU-07 | Add cases. The runner needs a way to drive the RESET pin |
 | CPU-08 | Compare the cycle counts with the timing table of the manual |
 | BLD-02 | Compare the output of `make list NEW_MNEMONICS=1` with a reference file |
 | BUS-03, IO-02, MSD-03, EMU-05 | Add session or runner cases |

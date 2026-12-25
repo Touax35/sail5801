@@ -286,7 +286,7 @@ What is modelled, and what is not:
   - The REMOTE switch is OFF or ON. When it is OFF, the PC-1500 does not control the relay of the tape recorder, so the tape runs for the data as if you played it by hand.
 - The cassette. See "Cassette" below.
 - Not modelled: the pen change and paper feed mechanics (the ROM drives the motors), the battery and the charger.
-- `make test-ce150` runs six sessions without a window (`LPRINT`, `COLOR 2`, `COLOR 3`, `GRAPH` with `LINE`, `LF 2` and `LF -2`) and checks the colors and the box of the paper. It takes about 3 minutes and needs the ROMs.
+- `make test-ce150` runs six sessions without a window (`LPRINT`, `COLOR 2`, `COLOR 3`, `GRAPH` with `LINE`, `LF 2` and `LF -2`) and checks the colors and the box of the paper. It takes some minutes (about 6.5 in the run of the [test report](doc/project/test-report.md)) and needs the ROMs.
 - Set `CE150_TRACE=1` in the environment to print every access to B000H-BFFFH on stderr.
 
 #### Cassette

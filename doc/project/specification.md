@@ -80,7 +80,7 @@ At the start, the emulator fills ME0 with FFH from 0000H to 7C00H and with 00H f
 | FH | OPB | read, write | PB7 is the ON key when it is an input. PB5 is the 64 Hz TP wave. PB2 is the cassette input with a CE-150 |
 | 0-7, 9 | others | read, write | Plain storage, not modelled. With a CE-150, RS 4 to 7 and 9 serve the cassette |
 
-IF0 is set by a rising edge of IRQ, which is the INT output of the CE-150. IF1 is set by a rising edge of PB7 when PB7 is an input. INT is (IF AND MSK) of bits 0-3, and a rising edge of INT sets IR2 of the CPU. RESET clears all registers.
+IF0 is set by a rising edge of IRQ, which is the INT output of the CE-150. IF1 is set by a rising edge of PB7 when PB7 is an input. INT is (IF AND MSK) of bits 0-3, and a rising edge of INT sets IR2 of the CPU. RESET clears registers 8 and AH to FH. Without a CE-150, registers 0-7 and 9 are plain storage, and RESET does not change them.
 
 Without a CE-150, CL1 and SD1 read 0.
 

@@ -27,7 +27,7 @@ Copyright (C) 2026 Lionel Tchernatinsky mailto:lionel@tchernatins.ky
 /*
  * Implements sub(operand1, operand2, carry) as:
  *   operand1 - operand2 - (1 - carry)
- * via two’s‑complement: add_and_flags(operand1, ~operand2, ~carry).
+ * via two’s‑complement: add_and_flags(operand1, ~operand2, carry). C = 1 means no borrow.
  */
 
 /* 8-bit decimal‑adjusted subtraction */

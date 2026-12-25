@@ -12,7 +12,7 @@ The flat-bus model has no PC-1500 hardware. The functions are in `src/ucsim/lh58
 | Function | Use |
 |---|---|
 | `lh5801_model_init` | Start the Sail runtime and fill ME0 as the emulator does |
-| `lh5801_reset(pc)` | Reset the CPU and set P. Memory stays |
+| `lh5801_reset(pc)` | Put the CPU in a known state: P = `pc`, IN = FFH, all other registers and flip-flops 0, the timer divider and the stop state cleared. Memory stays. This is not the RESET pin, which keeps A, S, X, Y, U, V and TM, and loads P from FFFEH |
 | `lh5801_step` | Run one instruction. Returns cycles, 0 for an illegal opcode, -1 for a failure |
 | `lh5801_get_regs`, `lh5801_set_regs` | Exchange registers |
 | `lh5801_get_halt`, `lh5801_set_halt` | The `HLT` stop state |

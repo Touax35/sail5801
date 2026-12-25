@@ -10,7 +10,7 @@ Copyright (C) 2026 Lionel Tchernatinsky
 | A Sail file of the CPU | `make test`. Then in `cpu5801` run `make sync-sail` and `make test`. Then `pc1500/tools/lh5801_lht.sh`. Rebuild uCsim |
 | The decoder | `make isa-check`. If the change is intended, `make isa`, then read the difference |
 | The PC-1500 board or a device | `make test-ce150`, `make test-microsd`, and `lhconf` `make sail` |
-| The microSD ROM or card model | `make -C ../microsd1500`, then `make test-microsd` |
+| The microSD ROM or card model | `make -C ../pc1500/devices/microsd1500`, then `make test-microsd` |
 | A new option | Update the Makefile help, README.md, CHANGELOG.md and these documents |
 
 The dependency order of the workspace is in `CLAUDE.md`.
@@ -36,7 +36,8 @@ The files of this repository are GPL-3.0-or-later (see `LICENSE`). The ROM image
 | The `--ce158-rom*` and `--microsd-rom*` options do nothing without the device option | The emulator gives no message |
 | `lh5810_read` and `lh5810_write` keep the unmodelled registers as storage | Marked `TODO` in `pc1500_lh5810.sail` |
 | Cycle counts of most instructions are not checked against the manual | See `test/TESTPLAN.md` |
-| The timer, the RESET pin and `NEW_MNEMONICS` have no test | See `requirements.md` |
+| ALL RESET does not reset the CE-158 | `pc1500_all_reset` (`pc1500_main.sail`) resets the CPU, the LH5810, the CE-150 and the microSD interface. `ce158.c` has no reset function. See IO-03 in `requirements.md` |
+| The RESET pin and `NEW_MNEMONICS` have no test | See `requirements.md` |
 | The comment in `test/lh5801-regress.py` uses an old repository name | Change when the upstream is renamed |
 
 Open work is in [TODO.md](../../TODO.md).
