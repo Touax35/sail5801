@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Lionel Tchernatinsky
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 # LDI A,i (B5 i): load the accumulator with immediate data.
 # Reference: Sharp PC-1500 Technical Reference Manual, transfer instructions

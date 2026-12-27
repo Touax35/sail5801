@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Lionel Tchernatinsky
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 # Self-test of the runner. Every case here has a wrong expectation.
 # "make test" runs this file with --expect-fail: the run fails if the

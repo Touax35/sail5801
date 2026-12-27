@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Lionel Tchernatinsky
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 # SBC and SBI: A - [operand] - nC -> A, done as A + n[operand] + C -> A.
 # C=1 after the instruction means "no borrow".

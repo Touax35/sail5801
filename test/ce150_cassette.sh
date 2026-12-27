@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Lionel Tchernatinsky
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 #
 # Cassette sessions of the CE-150 on the emulator, without a window. A BASIC
 # program is typed, saved with CSAVE to a tape file (.cmt) or to a sound file

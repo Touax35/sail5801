@@ -1,7 +1,7 @@
 # Specification
 
 SPDX-License-Identifier: GPL-3.0-or-later
-Copyright (C) 2026 Lionel Tchernatinsky
+Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 This document gives the external behavior of `sail5801`. The command line options are in [README.md](../../README.md#options). The C interface is in [application-manual.md](application-manual.md).
 

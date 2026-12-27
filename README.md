@@ -3,7 +3,7 @@
 A model of the Sharp LH5801 microprocessor, the CPU of the Sharp PC-1500 pocket computer. The model is written in [Sail](https://github.com/rems-project/sail), and the Sail compiler translates it to C.
 
 SPDX-License-Identifier: GPL-3.0-or-later
-Copyright (C) 2026 Lionel Tchernatinsky
+Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 ## How to start
 

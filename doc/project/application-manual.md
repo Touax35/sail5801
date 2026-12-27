@@ -1,7 +1,7 @@
 # Application manual
 
 SPDX-License-Identifier: GPL-3.0-or-later
-Copyright (C) 2026 Lionel Tchernatinsky
+Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 This manual is for programs that use `sail5801`: a simulator that runs the CPU model, a test that drives the emulator, or a new device.
 

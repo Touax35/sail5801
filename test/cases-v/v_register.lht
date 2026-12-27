@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Lionel Tchernatinsky
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 # V_REGISTER=1: the instructions of the fourth 16-bit register, V.
 # This register is an extension. It is not in the Sharp manual.

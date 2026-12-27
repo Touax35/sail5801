@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Lionel Tchernatinsky
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 # ADC: A + [operand] + C -> A. Flags C, H, Z and V change.
 # Reference: doc/01_Add_subtract_and_logical_instructions.md

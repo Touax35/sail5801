@@ -1,7 +1,7 @@
 # Requirements
 
 SPDX-License-Identifier: GPL-3.0-or-later
-Copyright (C) 2026 Lionel Tchernatinsky
+Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 These requirements were written in December 2026 from the code and the tests, after the code. They describe what `sail5801` does and must continue to do. The project owner has not yet approved them.
 

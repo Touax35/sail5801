@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Lionel Tchernatinsky
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 # V_REGISTER=1: SIN, SDE, LIN and LDE on ME1 (FD 41 to FD 77).
 # These opcodes are an extension. They are not in the Sharp manual.

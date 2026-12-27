@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Lionel Tchernatinsky
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 """BASIC sessions on the emulator with the microSD interface: card images, one
 run of the emulator, and the display as text. Needs mkfs.fat, fsck.fat
 (dosfstools), mcopy, mdir (mtools), the built emulator and the ROMs."""

@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Lionel Tchernatinsky
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 #
 # BASIC sessions on the emulator with a CE-150, run without a window. Each
 # session types a command and checks the paper (the SVG file): the colors and

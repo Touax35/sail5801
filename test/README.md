@@ -1,7 +1,7 @@
 # Tests for the LH5801 Sail model
 
 SPDX-License-Identifier: GPL-3.0-or-later
-Copyright (C) 2026 Lionel Tchernatinsky
+Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 The tests run the Sail model one instruction at a time and compare the complete machine state with the expected state. They need no window, no ROM and no keyboard.
 

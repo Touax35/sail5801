@@ -1,7 +1,7 @@
 # User guide: the PC-1500 emulator
 
 SPDX-License-Identifier: GPL-3.0-or-later
-Copyright (C) 2026 Lionel Tchernatinsky
+Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 
 ## Install and build
 

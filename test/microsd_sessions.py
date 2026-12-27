@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 Lionel Tchernatinsky
+# Copyright (C) 2026 Lionel Tchernatinsky (lionel@tchernatins.ky)
 """BASIC sessions with the microSD interface on the emulator, run without a
 window. Each session types commands, compares the display and checks the card
 image. Needs the built emulator, the ROMs in ../lhconf/rom, dosfstools and mtools.
