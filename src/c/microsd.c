@@ -327,7 +327,11 @@ int microsd_open(const struct microsd_options *opt)
         }
         card_sectors = (uint32_t)(ftello(card) / SECTOR);
     }
-    memset(ram, 0, sizeof ram);
+    unsigned noise = 1;                 /* a real RAM holds any values at power-on */
+    for (size_t i = 0; i < sizeof ram; i++) {
+        noise = noise * 1103515245u + 12345u;
+        ram[i] = (unsigned char)(noise >> 16);
+    }
     microsd_reset_c(0);
     return 0;
 }
