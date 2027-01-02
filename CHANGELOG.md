@@ -6,6 +6,7 @@
 
 - The emulator can plug in the microSD interface of `pc1500/devices/microsd1500`: `--microsd`, `--microsd-card`, or `make run MICROSD=1`. Its ROM (built by `microsd1500`) is at 8000H-9FFFH (ME0, PV low, bank by PU). Its LH5810 and RAM are at 9000H-9FFFH (ME1). The card is an SDHC card on an image file.
 - `make test-microsd` runs BASIC sessions on FAT32 images.
+- The sessions cover the data files (`OPEN` to `DSHOW$`) and the `P` and `V` forms of `DSAVE`. `JOBS=n` sets how many run at once.
 
 ### Removed
 

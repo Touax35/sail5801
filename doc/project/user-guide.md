@@ -78,8 +78,15 @@ The emulator changes the image. Keep a copy if you need the old content.
 | `DCMD "C:NEW=OLD"` | Copy |
 | `DFRE` | Free blocks of 256 bytes |
 | `DSTAT$` | Result of the last command |
+| `DSAVE V "NAME";A,B$,N(*)` | Save variables. `DLOAD V` loads them |
+| `DSAVE P "NAME"` | Save the active program module. `DLOAD P` adds a module |
+| `OPEN 1,5,"NAME,S,W"` | Open data file 1 for writing. `R` reads and `A` appends |
+| `OPEN 1,5,"NAME,L,80"` | Open a file with records of 80 bytes. `DRECPOS 1,20,1` goes to record 20 |
+| `PRINT #-15,1,A$,B` | Write |
+| `INPUT #-15,1,A$,B` | Read |
+| `CLOSE 1` | Close. A file that you wrote must be closed, or its new data is lost |
 
-Names have the form 8.3. The data file commands (`OPEN`, `PRINT #-15` and others) and the `P` and `V` forms of `DSAVE` are not done yet. The full list of commands is in `pc1500/devices/microsd1500/doc/SPECIFICATION.md`.
+Names have the form 8.3. The full list of commands is in `pc1500/devices/microsd1500/doc/SPECIFICATION.md`.
 
 ## Problems
 

@@ -317,7 +317,7 @@ mkfs.fat -F 32 -n PC1500 -C card.img 40960
 make run MICROSD=1 MICROSD_CARD=card.img
 ```
 
-The BASIC commands are `DIR`, `DSAVE`, `DLOAD`, `DVERIFY`, `DCHAIN`, `DCMD`, `DFRE`, `DSTAT$` and `DIR$`. Data files (`OPEN`, `PRINT #-15`) and the `P` and `V` forms are not done yet. See `doc/project/user-guide.md` and `pc1500/devices/microsd1500/README.md`.
+The BASIC commands are `DIR`, `DSAVE`, `DLOAD`, `DVERIFY`, `DCHAIN`, `DCMD`, `DFRE`, `DSTAT$` and `DIR$`, and for data files `OPEN`, `CLOSE`, `PRINT #-15`, `INPUT #-15`, `DRECPOS` and `DSHOW$`. See `doc/project/user-guide.md` and `pc1500/devices/microsd1500/README.md`.
 
 `make test-microsd` runs BASIC sessions on card images and checks each volume with `fsck.fat`. Card faults are not modelled.
 
